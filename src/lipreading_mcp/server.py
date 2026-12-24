@@ -26,7 +26,7 @@ INSTRUCTIONS = """\
 Read lips in video and return an edited video: glowing lips plus speech bubbles with what people say.
 
 Flow: lipread(video) -> look at doubtful turns -> score your guesses -> render(job, text).
-You are the reader and the judge. Drafts come from lip-reading networks when installed; The % is how far their readings agree: 85%+ is mostly right, under 55% mostly wrong. {a|b} is a split word, "-" is no word, "/" starts another full reading. A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"), so repair it from context instead of copying or dropping it.
+You are the reader and the judge. Drafts come from lip-reading networks when installed. The % is how far their readings agree: 85%+ is mostly right, under 55% mostly wrong. {a|b} is a split word, "-" is no word, "/" starts another full reading. A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"), so repair it from context instead of copying or dropping it.
 
 Read well:
 - Go by mouth shape, not by what you expect. p/b/m look identical, so do f/v, t/d/n/l/s/z, k/g/h, sh/ch/j. A cyan bar marks lips touching (p b m).

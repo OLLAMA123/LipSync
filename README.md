@@ -153,7 +153,7 @@ flowchart LR
 
 A frontier model looking at whole frames is a poor lip reader: the mouth is a few dozen pixels in a two-megapixel image. LipSync crops the mouth from the **original pixels**, levels it, and packs the frames where the lips actually move into one strip. This is what the model sees for "We have to follow our passions":
 
-<img src="demo/lip-strip.jpg" alt="Lip strip: 25 timestamped mouth crops from one sentence, with cyan bars marking where the lips touch" width="880">
+<img src="demo/lip-strip.jpg" alt="Lip strip: 25 timestamped mouth crops from one sentence, with cyan bars marking where the lips touch" width="560">
 
 ```text
 2.33.  2.50M  2.75A  2.96M  3.00.  3.21M  3.25.  3.33A  3.50M  3.58A  3.71M  3.87A  4.04.
@@ -168,7 +168,7 @@ The networks drafted this line as "we have to follow our passion", at 98% agreem
 | Those 25 frames as full 1080p images | 67,275 |
 | **The same 25 frames as a lip strip** | **300** |
 | A labelled frame of the scene | 336 to 448 |
-| All four tool definitions, once | about 1,000 (text) |
+| Tool definitions and instructions, once | about 1,400 (text) |
 
 Sheets are cut to whole 28 px patches, and near-identical frames are skipped.
 
@@ -181,7 +181,7 @@ Sheets are cut to whole 28 px patches, and near-identical frames are skipped.
 | `score` | Ranks the model's guesses by mouth-shape fit and by the networks. Lists words that look the same on the lips. |
 | `render` | The finished `.mp4`, `.mov` or `.gif`, a still preview, and `.srt`, `.vtt`, `.json` or `.txt`. |
 
-Long videos never hit client timeouts. A call returns within 45 seconds and picks up where it was when repeated, and finished analysis is cached.
+Slow work does not hit client timeouts: a call returns within 45 seconds and picks up where it was when repeated, and finished analysis is cached. One job covers up to 3 minutes of video, so longer ones are read in pieces.
 
 ## How accurate is AI lip reading?
 
