@@ -59,7 +59,7 @@ Without the networks, `score` compares the mouth shapes each sentence should mak
 
 ### 7. Render
 
-Every word gets a time from the networks' alignment. Bubbles follow the head, stay clear of faces and of each other, and light up each word as it is spoken. Uncertain words get a dotted underline.
+Every word gets a time from the networks' alignment. Bubbles follow the head, stay clear of faces and of each other, and light up each word as it is spoken. Uncertain words get a dotted underline, and a bubble that is mostly a guess carries a "?" badge.
 
 ## Sounds that look the same
 

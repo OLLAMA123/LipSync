@@ -49,7 +49,7 @@ class Theme:
     frost: float = 0.0  # background blur, in units of font size
     face: str = "Inter-Bold.ttf"
     upper: bool = False
-    upcoming: float = 0.34  # opacity of words not spoken yet
+    upcoming: float = 0.42  # opacity of words not spoken yet
     pill: bool = True  # highlight the current word
     bubble: bool = True  # False = captions at the bottom
 
@@ -59,7 +59,7 @@ THEMES = {
     "glass": Theme("#10151C", 0.62, "#FFFFFF", border="#FFFFFF33", border_px=0.05, shadow=0.28, frost=0.5, upcoming=0.42),
     "neon": Theme("#05070A", 0.86, "#FFFFFF", border="accent", border_px=0.085, shadow=0.2, glow=0.75, upcoming=0.4),
     "comic": Theme("#FFFFFF", 1.0, "#000000", border="#000000", border_px=0.12, radius=1.1, shadow=0.0,
-                   face="ComicNeue-Bold.ttf", upper=True, upcoming=0.24, pill=False),
+                   face="ComicNeue-Bold.ttf", upper=True, upcoming=0.36, pill=False),
     "caption": Theme("#07090C", 0.72, "#FFFFFF", radius=0.5, shadow=0.2, upcoming=0.45, bubble=False),
 }  # fmt: skip
 
@@ -425,7 +425,7 @@ def _draw_bubble(img: np.ndarray, b: _Bubble, theme: Theme, px: int, t: float, k
             slice(max(0, int(q.y - page.row / 2)), int(q.y + page.row / 2) + 1),
             slice(max(0, int(q.x) - 1), int(q.x + q.w) + 2),
         )
-        ink[ys, xs] *= lit * (0.72 if q.unsure else 1.0)
+        ink[ys, xs] *= lit * (0.85 if q.unsure else 1.0)
     M = np.array([[grow, 0, c[0] - page.w * grow / 2 - x0], [0, grow, c[1] - page.h * grow / 2 - y0]], np.float32)
     dims = (x1 - x0, y1 - y0)
     text = np.full((*ink.shape, 3), _bgr(theme.text), np.float32)
@@ -443,6 +443,16 @@ def _draw_bubble(img: np.ndarray, b: _Bubble, theme: Theme, px: int, t: float, k
     ink3 = cv2.warpAffine(ink, M, dims, flags=cv2.INTER_LINEAR) * fade * turn
     tone = cv2.warpAffine(text, M, dims, flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
     out += (tone - out) * ink3[..., None]
+    if 2 * sum(q.unsure for q in page.words) > len(page.words):  # mostly a guess: say so where nobody can miss it
+        r = 0.46 * size
+        at = c + np.array([w / 2 - r * 0.45, -h / 2 + r * 0.45]) - [x0, y0]
+        disc = np.hypot(x + c[0] - x0 - at[0], y + c[1] - y0 - at[1])
+        _over(out, _bgr(theme.fill), np.clip(r * 1.22 + 0.5 - disc, 0, 1) * fade)
+        _over(out, accent, np.clip(r + 0.5 - disc, 0, 1) * fade)
+        mark = Image.new("L", (x1 - x0, y1 - y0))
+        glyph = font("Inter-Bold.ttf", max(6, round(r * 1.5)))
+        ImageDraw.Draw(mark).text(tuple(at), "?", font=glyph, fill=255, anchor="mm")
+        _over(out, _bgr("#06120B"), np.asarray(mark, np.float32) / 255 * fade)
     img[y0:y1, x0:x1] = np.clip(out, 0, 255).astype(np.uint8)
 
 

@@ -108,6 +108,29 @@ async def test_silence_does_not_look_like_a_missing_reader(clip, monkeypatch, fa
 
 
 @pytest.mark.anyio
+async def test_a_close_race_goes_to_the_draft(clip, monkeypatch):
+    points = {"what love is": -1.0, "what life is": 0.0, "we move": -9.0}
+
+    def ranked(job, turn, guesses):
+        rows = [{"text": g, "shape": 50.0, "reader": points[g]} for g in guesses]
+        return sorted(rows, key=lambda r: -r["reader"])
+
+    monkeypatch.setattr(jobs.Job, "score", ranked)
+    async with Client(mcp) as c:
+        job = text(await c.call_tool("lipread", {"video": clip.path})).split()[1]
+        turn = next(t for t in jobs.get_job(job).turns if t.id == "A1")
+        turn.draft = "what love is"
+        r = text(await c.call_tool("score", {"job": job, "guesses": {"A1": ["what life is", "we move"]}}))
+        assert r.splitlines()[0].startswith("A1 too close to call: keep the draft")
+        assert r.splitlines()[1:] == ["  best what life is", "  -1.0 what love is (draft)", "  -9.0 we move"]
+        points["what life is"] = 8.0
+        r = text(await c.call_tool("score", {"job": job, "guesses": {"A1": ["what life is"]}}))
+        assert r.splitlines()[0] == "A1"
+        r = await c.call_tool("look", {"job": job, "turns": ["A1", "A@90-95"]})
+        assert not r.is_error and "nothing to read" in text(r) and len([k for k in r.content if k.type == "image"]) == 1
+
+
+@pytest.mark.anyio
 async def test_mistakes_get_useful_answers(clip):
     async with Client(mcp) as c:
         r = await c.call_tool("lipread", {"video": "/no/such/file.mp4"})

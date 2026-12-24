@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import time
@@ -27,12 +28,13 @@ INSTRUCTIONS = """\
 Read lips in video and return an edited video: glowing lips plus speech bubbles with what people say.
 
 Flow: lipread(video) -> look at doubtful turns -> score your guesses -> render(job, text).
-You are the reader and the judge. Drafts come from lip-reading networks when installed. The % is how far their readings agree: 85%+ is mostly right, under 55% mostly wrong; trust one or two short words less. {a|b} is a split word, "-" is no word, "/" starts another full reading. A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"), so repair it from context instead of copying or dropping it.
+You are the reader and the judge. Drafts come from lip-reading networks when installed. The % is how far their readings agree: 85%+ is mostly right, under 55% mostly wrong; trust one or two short words less. {a|b} is a split word, "-" is no word, "/" starts another full reading. A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"), so repair it from context.
 
 Read well:
 - Go by mouth shape, not by what you expect. p/b/m look identical, so do f/v, t/d/n/l/s/z, k/g/h, sh/ch/j. A cyan bar marks lips touching (p b m).
 - Match the length and the timing of closures. "opens 5x" is a floor on syllables, since quick ones blur together; people say 4-6 a second. Then use the setting, who is talking to whom and the previous turn to choose between look-alikes.
-- Write 3+ different full-sentence guesses per doubtful turn and let `score` rank them. Close scores mean you cannot tell. Names score low because the networks rarely know them.
+- Start from the draft. At 55%+ it usually holds some right words, so keep it with [brackets] on the shaky ones instead of leaving it out. Replace it only if the scene rules it out or your sentence wins `score` by 3+.
+- To beat it, write 3+ different full sentences per doubtful turn and let `score` rank them. Names score low because the networks rarely know them.
 - A turn is only a moving mouth. Skip it if the strip shows a smile, a yawn, chewing, or something covering the mouth.
 - People get new letters after a cut. names={"C": "A"} tells render that C is A again.
 - Never invent. Put [brackets] around words you are unsure of; leave a turn out if it is unreadable and say so.
@@ -153,7 +155,13 @@ async def look(
     if keys:
         out.append(f"shapes: {LEGEND}")
     for key in keys[:12]:
-        t = await _run(j.turn, key)
+        try:
+            t = await _run(j.turn, key)
+        except ToolError as e:
+            if len(keys) == 1:
+                raise
+            out.append(str(e))  # one bad range should not cost the others
+            continue
         p = j.person(t.who)
         a, b = j.span(t)
         shapes = timeline(j.whole_mouth(t.who), a, b, t.start, j.fps)
@@ -175,20 +183,33 @@ async def look(
 async def score(
     job: str,
     guesses: Annotated[dict[str, list[str]], Field(description='{"A1": ["sentence one", "sentence two"]}')],
+    ctx: Context,
 ) -> str:
     """Rank your sentences for each turn by how well they fit the lips. Best first. The number is how far behind the best one it is (under 3 = cannot tell, over 6 = clear). Without networks it is the fit to the measured lip shapes, 0-100. The draft is ranked too."""
     j = await _run(jobs.get_job, job)
-    out = []
-    for key, texts in guesses.items():
-        t = await _run(j.turn, key)
-        texts = [g for g in texts if g.strip()][:30]
-        ours = t.draft and t.draft not in {plain(g).lower() for g in texts}
-        rows = await _run(j.score, t, texts + [t.draft] * bool(ours))
-        out.append(key)
-        for r in rows:
-            mark = f"{r['reader'] - rows[0]['reader']:.1f}" if "reader" in r else f"{r['shape']:.0f}/100"
-            out.append(f"  {'best' if mark == '0.0' else mark} {r['text']}{' (draft)' * (r['text'] == t.draft)}")
-    return "\n".join(out)
+    turns = {key: await _run(j.turn, key) for key in guesses}
+
+    def rank(on: jobs.Task) -> str:
+        out = []
+        for n, (key, t) in enumerate(turns.items()):
+            on.at(f"scoring {key}", n / len(turns))
+            texts = [g for g in guesses[key] if g.strip()][:30]
+            ours = t.draft and t.draft not in {plain(g).lower() for g in texts}
+            rows = j.score(t, texts + [t.draft] * bool(ours))
+            behind = {plain(r["text"]).lower(): rows[0]["reader"] - r["reader"] for r in rows if "reader" in r}
+            close = 0 < behind.get(t.draft, 0) < 3
+            out.append(key + " too close to call: keep the draft unless the scene rules it out" * close)
+            for r in rows:
+                said = plain(r["text"]).lower()
+                mark = f"{-behind[said]:.1f}" if behind else f"{r['shape']:.0f}/100"
+                note = " (draft)" if said == t.draft else " (also read)" if said in t.options else ""
+                out.append(f"  {'best' if behind and r is rows[0] else mark} {r['text']}{note}")
+        return "\n".join(out)
+
+    t = jobs.task(f"score:{job}:{json.dumps(guesses, sort_keys=True)}", rank)
+    if not await _wait(t, ctx):
+        return f"Working: {t.status()}. Call score again with the same arguments."
+    return t.result
 
 
 @mcp.tool(

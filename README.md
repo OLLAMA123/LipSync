@@ -230,7 +230,7 @@ Models cannot do this alone yet. In a [separate blind test](https://x.com/altryn
 
 **What helps:** a mouth at least 30 px wide, a face turned less than 45°, good light, 24 fps or more, English.
 
-**What no lip reader can do:** tell *pat* from *bat* from *mat*. They look identical. Only context separates them, so shaky words get a dotted underline, and every video carries a small "AI lip-read" note unless you turn it off.
+**What no lip reader can do:** tell *pat* from *bat* from *mat*. They look identical. Only context separates them, so shaky words get a dotted underline, bubbles that are mostly a guess carry a "?", and every video carries a small "AI lip-read" note unless you turn it off.
 
 ## Guides
 
