@@ -222,7 +222,7 @@ We ran the two networks on the first seven minutes of *Tears of Steel* without s
 | 55 to 70% | 49 | 53% |
 | under 55% | 28 | 14% |
 
-So you can mostly trust the high-agreement lines, the lowest are left out of automatic output, and your AI model spends its effort on the middle. This is the networks alone: what the model adds on top is not measured yet.
+So you can mostly trust the high-agreement lines, the lowest are left out of automatic output, and your AI model spends its effort on the middle. This is the networks alone. In a first small test with a model on top, Claude Sonnet 5.6 did [not beat them](docs/accuracy.md#with-an-ai-model-on-top), so treat its rewrites as guesses too.
 
 **[See all 38 lines, misses included](docs/accuracy.md)**, or run the same test on your own footage.
 

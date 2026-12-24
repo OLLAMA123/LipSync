@@ -81,12 +81,27 @@ Highest agreement first. "Right" counts the words that were actually said.
 - **Lines cut off by an edit look worse than they are.** "Why don't you just admit that you're" was read almost perfectly, but the subtitle runs on after the camera has left the speaker, so the rest counts as missed.
 - **Size is not everything.** A 17 px mouth gave "freaked out", correctly. A 167 px one gave nonsense.
 
+## With an AI model on top
+
+One silent minute of the same film, 53 subtitled words with the speaker in view. Each run was a fresh Claude Sonnet 5.6 that saw only the server and its images.
+
+| Who chose the words | Right | Written |
+| --- | ---: | ---: |
+| Networks alone | 13 | 24 |
+| Sonnet, run 1 | 9 | 22 |
+| Sonnet, run 2 | 9 | 26 |
+| Sonnet, run 3, told to start from the draft | 12 | 35 |
+
+**The model did not beat the networks here.** In runs 1 and 2 it dropped drafts that were partly right. After those, the instructions changed to keep the draft unless a guess clearly wins, and run 3 lost less. It still turned a correct "what love is" into "that's what life is" on a lead of 4 points, so the bar is now 6. That last change has not been tested with a model yet.
+
+This is one hard minute, so it says little about models in general. Face tracking and scoring also changed between runs 1 and 2. In run 3 the model recognised the film. It said it used no remembered lines, and every right word in its text was already in a draft.
+
 ## Fine print
 
 - One film and a small sample. Expect better on a steady interview and worse on a dark crowd shot.
 - Some settings were chosen while looking at 26 of the 38 turns. The other 12 are a fairer check, and also harder shots: 16 of 62 words right (26%), and 10 of the 11 words written at 85% agreement or more.
 - Subtitles are not a perfect transcript, and their timing is rough.
-- What an AI model adds on top of the drafts is not measured yet. In [somebody else's blind test](https://x.com/altryne/status/2133065738084876742), with other software, GPT-6.3 Astra went from 8.2% of words alone to 71.7% with four lip-reading networks and context.
+- In [somebody else's blind test](https://x.com/altryne/status/2133065738084876742), with other software, GPT-6.3 Astra went from 8.2% of words alone to 71.7% with four lip-reading networks and context.
 
 ## Test it on your own footage
 
