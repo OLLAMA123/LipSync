@@ -2,12 +2,18 @@
 
 > Open-source MCP server for AI lip reading. A vision model such as Claude or GPT reads lips in a silent video, and the server returns an edited video with highlighted lips and speech bubbles above people's heads.
 
-Install: `uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync"`, then `lipreading-mcp install claude` (or codex, cursor, gemini, vscode, windsurf, claude-desktop).
+Install: `uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync"`, then `lipreading-mcp setup`, then `lipreading-mcp install claude` (or codex, cursor, gemini, vscode, windsurf, claude-desktop).
 
 Tools: `lipread` (track faces, find speaking turns, draft words), `look` (token-cheap lip strips), `score` (rank guesses against the lips), `render` (final video, subtitles).
 
-It reads speech from video. It does not dub or alter mouths.
+Without an agent: `lipreading-mcp run clip.mp4 --also srt`.
 
-- [README](README.md): demos, accuracy, token cost, FAQ
+It reads speech from video. It does not dub or alter mouths. English works best.
+
+- [README](README.md): demos, install, token cost, FAQ
+- [Set up each app](docs/clients.md): exact commands and config files per MCP client
+- [How AI lip reading works](docs/how-it-works.md): pipeline, look-alike sounds, token cost
+- [Accuracy](docs/accuracy.md): measured results, line by line
+- [Tips and troubleshooting](docs/tips.md): footage that works, common errors
 - [Skill](skills/lip-reading/SKILL.md): how a model should use the tools
 - [AGENTS.md](AGENTS.md): code layout for contributors

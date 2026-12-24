@@ -1,0 +1,14 @@
+name: It misread a clip
+description: The words, the speaker or the timing came out wrong
+labels: [accuracy]
+body:
+  - type: textarea
+    attributes: { label: What was really said, description: "And who said it, if that was wrong" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: What it read, description: "Paste the turn lines from lipread if you can, for example: A2 2.29-4.33 98% ..." }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: The clip, description: "A link or a short upload. Only footage you have the right to share, and nobody's private conversation." }
+  - type: input
+    attributes: { label: AI model and app, placeholder: "Claude Code, Codex, or `lipreading-mcp run`" }

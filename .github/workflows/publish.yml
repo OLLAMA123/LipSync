@@ -1,5 +1,6 @@
-# Publishes to PyPI when a GitHub release is created. Set up a trusted publisher first:
-# https://docs.pypi.org/trusted-publishers/
+# A GitHub release publishes to PyPI, then to the official MCP registry. No tokens to store.
+# Once, before the first release: add a pending trusted publisher at https://pypi.org/manage/account/publishing/
+#   project lipreading-mcp, owner OLLAMA123, repository LipSync, workflow publish.yml, environment pypi
 name: Publish
 on:
   release:
@@ -14,5 +15,40 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - uses: astral-sh/setup-uv@v7
+      - name: Check that the release tag matches the version
+        run: test "v$(uv version --short)" = "$GITHUB_REF_NAME"
       - run: uv build
       - uses: pypa/gh-action-pypi-publish@release/v1
+
+  registry:
+    needs: pypi
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.28
+    steps:
+      - uses: actions/checkout@v5
+      - uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          file=mcp-publisher_linux_amd64.tar.gz
+          url="https://github.com/modelcontextprotocol/registry/releases/download/$MCP_PUBLISHER_VERSION/$file"
+          curl -fsSL -o "$file" "$url"
+          curl -fsSL -o "$file.sigstore.json" "$url.sigstore.json"
+          cosign verify-blob --bundle "$file.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/$MCP_PUBLISHER_VERSION" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com "$file"
+          tar xzf "$file" mcp-publisher
+      - name: Wait until PyPI serves this version
+        run: |
+          version=$(jq -r .version server.json)
+          for _ in $(seq 40); do
+            curl -fsS -o /dev/null "https://pypi.org/pypi/lipreading-mcp/$version/json" && exit 0
+            sleep 15
+          done
+          exit 1
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish

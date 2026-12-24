@@ -2,15 +2,17 @@
   "name": "lipreading",
   "version": "0.1.0",
   "description": "AI lip reading for video: Claude reads the lips and returns an edited video with highlighted lips and speech bubbles.",
-  "author": { "name": "OLLAMA123", "url": "https://github.com/OLLAMA123" },
+  "author": {
+    "name": "OLLAMA123",
+    "url": "https://github.com/OLLAMA123"
+  },
   "homepage": "https://github.com/OLLAMA123/LipSync",
   "repository": "https://github.com/OLLAMA123/LipSync",
   "license": "MIT",
-  "keywords": ["lip-reading", "lipreading", "video", "speech-bubbles", "captions", "mcp"],
+  "keywords": ["lip-reading", "lipreading", "lip-reader", "visual-speech-recognition", "silent-video", "video", "speech-bubbles", "captions", "mcp"],
   "mcpServers": {
     "lipreading": {
-      "command": "uvx",
-      "args": ["--from", "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync", "lipreading-mcp"]
+      "command": "lipreading-mcp"
     }
   }
 }

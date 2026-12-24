@@ -1,19 +1,19 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling", "hatch-fancy-pypi-readme"]
 build-backend = "hatchling.build"
 
 [project]
 name = "lipreading-mcp"
 version = "0.1.0"
 description = "AI lip reading MCP server: give Claude, Codex or any AI agent a video and get it back with highlighted lips and speech bubbles showing what people say."
-readme = "README.md"
+dynamic = ["readme"]
 license = "MIT"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 authors = [{ name = "OLLAMA123" }]
 keywords = [
   "lip-reading", "lipreading", "lip-reader", "mcp", "mcp-server", "model-context-protocol", "visual-speech-recognition",
-  "vsr", "speech-bubbles", "silent-video", "claude", "claude-code", "codex", "ai-agents", "video-captions", "auto-avsr",
+  "vsr", "read-lips", "speech-bubbles", "silent-video", "muted-video", "video-transcription", "claude", "claude-code", "codex", "ai-agents", "video-captions", "auto-avsr",
 ]
 classifiers = [
   "Development Status :: 4 - Beta",
@@ -21,6 +21,7 @@ classifiers = [
   "Intended Audience :: Developers",
   "Operating System :: OS Independent",
   "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Sound/Audio :: Speech",
   "Topic :: Multimedia :: Video",
   "Topic :: Scientific/Engineering :: Artificial Intelligence",
   "Topic :: Scientific/Engineering :: Image Recognition",
@@ -43,7 +44,9 @@ lipreading-mcp = "lipreading_mcp.cli:main"
 
 [project.urls]
 Homepage = "https://github.com/OLLAMA123/LipSync"
+Documentation = "https://github.com/OLLAMA123/LipSync/tree/HEAD/docs"
 Issues = "https://github.com/OLLAMA123/LipSync/issues"
+Changelog = "https://github.com/OLLAMA123/LipSync/blob/HEAD/CHANGELOG.md"
 
 [dependency-groups]
 dev = ["pytest>=8", "ruff>=0.9"]
@@ -52,7 +55,20 @@ dev = ["pytest>=8", "ruff>=0.9"]
 packages = ["src/lipreading_mcp"]
 
 [tool.hatch.build.targets.sdist]
-include = ["src", "tests", "README.md", "LICENSE", "NOTICE"]
+include = ["src", "tests", "README.md", "LICENSE", "NOTICE", "server.json", ".claude-plugin", "gemini-extension.json", "llms.txt"]
+
+# PyPI shows the README too, but cannot resolve links into the repository.
+[tool.hatch.metadata.hooks.fancy-pypi-readme]
+content-type = "text/markdown"
+fragments = [{ path = "README.md" }]
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(src=")(?!http)'
+replacement = '\1https://raw.githubusercontent.com/OLLAMA123/LipSync/HEAD/'
+
+[[tool.hatch.metadata.hooks.fancy-pypi-readme.substitutions]]
+pattern = '(href="|\]\()(?!http|#)'
+replacement = '\1https://github.com/OLLAMA123/LipSync/blob/HEAD/'
 
 [tool.ruff]
 line-length = 120

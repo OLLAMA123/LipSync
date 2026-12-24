@@ -5,8 +5,7 @@
   "contextFileName": "skills/lip-reading/SKILL.md",
   "mcpServers": {
     "lipreading": {
-      "command": "uvx",
-      "args": ["--from", "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync", "lipreading-mcp"]
+      "command": "lipreading-mcp"
     }
   }
 }

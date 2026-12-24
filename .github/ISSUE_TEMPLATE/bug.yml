@@ -1,0 +1,12 @@
+name: Something does not work
+description: Installation, connection, crashes or rendering
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened, description: "What you did, what you expected, and the exact error" }
+    validations: { required: true }
+  - type: textarea
+    attributes: { label: Output of `lipreading-mcp doctor`, render: text }
+    validations: { required: true }
+  - type: input
+    attributes: { label: App, placeholder: "Claude Code, Codex, Cursor..." }

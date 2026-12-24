@@ -14,7 +14,7 @@
 [![MCP server](https://img.shields.io/badge/MCP-server-B79CFF)](https://modelcontextprotocol.io)
 ![Runs locally](https://img.shields.io/badge/video_processing-local-FFB84C)
 
-[Install](#install) · [Demos](#demos) · [How it works](#how-it-works) · [Accuracy](#how-accurate-is-ai-lip-reading) · [FAQ](#faq)
+[Install](#install) · [Demos](#demos) · [How it works](#how-it-works) · [Accuracy](#how-accurate-is-ai-lip-reading) · [Guides](#guides) · [FAQ](#faq)
 
 </div>
 
@@ -27,11 +27,35 @@ You have seen the clips: a muted crowd shot, a couple arguing courtside, and an 
 - **Finds who is talking and when.** Several people, scene cuts, faces that turn away and come back.
 - **Cheap to read.** A sentence costs about 300 image tokens, not 67,000.
 - **Two kinds of reader.** Open-source lip-reading networks draft and vote, word by word. Your model judges, using context they do not have.
-- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [86% of words right at the top, 10% at the bottom](#how-accurate-is-ai-lip-reading).
+- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [86% of words right at the top, 12% at the bottom](#how-accurate-is-ai-lip-reading).
 - **Looks finished.** Glowing lip outlines, bubbles that follow heads and dodge faces, words that light up as they are spoken, five themes.
 - **Works everywhere MCP does.** Claude Code, Codex, Claude Desktop, Cursor, Gemini CLI, VS Code, Windsurf.
 
 ## Install
+
+### Let your AI do it
+
+Paste this into Claude Code, Codex, Cursor or any agent that can run commands:
+
+```text
+Install the LipSync AI lip reading MCP server for me: https://github.com/OLLAMA123/LipSync
+
+1. Check that `uv` is installed. If it is not, install it the official way for my system.
+2. Run: uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync"
+   On Linux without an NVIDIA GPU, add --torch-backend cpu to save several GB.
+3. Run: lipreading-mcp setup
+   It downloads 2.2 GB of lip-reading networks, once. Let it finish.
+4. Run: lipreading-mcp doctor
+   Fix anything it reports as missing.
+5. Connect the app we are in: lipreading-mcp install claude
+   (or codex, cursor, gemini, vscode, windsurf, claude-desktop)
+6. Tell me to restart the app and then try:
+   "Lip-read my-video.mp4 and give me the video with speech bubbles."
+
+Tell me what each command does before you run it, and change nothing else on my computer.
+```
+
+### Do it yourself
 
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/). ffmpeg is bundled if you do not have it.
 
@@ -56,7 +80,9 @@ lipreading-mcp setup
 | **Windsurf** | `lipreading-mcp install windsurf` |
 
 <details>
-<summary><b>Claude Code plugin</b> (server plus a lip-reading skill, one step)</summary>
+<summary><b>Claude Code plugin</b> (adds a skill that teaches Claude the workflow)</summary>
+
+Use this instead of `lipreading-mcp install claude`, after the two commands above:
 
 ```text
 /plugin install lipreading --marketplace OLLAMA123/LipSync
@@ -187,31 +213,31 @@ Slow work does not hit client timeouts: a call returns within 45 seconds and pic
 
 Good on clear speech, poor on hard shots, and this tool tells you which one you are looking at.
 
-We ran the two networks on *Tears of Steel* with the sound off and compared the result with the film's subtitles: 36 speaking turns, 194 words, with cuts, head turns and mouths as small as 17 px. They got **43% of the words** right overall. What matters more is that the agreement score knew which ones:
+We ran the two networks on the first seven minutes of *Tears of Steel* without sound and compared them with the film's subtitles: 38 speaking turns, 203 words, with fast cuts, turned heads and mouths as small as 17 px. They got **42% of the words** right overall. What matters more is that the agreement score knew which ones:
 
 | Agreement | Words read | Right |
 | --- | ---: | ---: |
-| **85% and up** | 43 | **86%** |
-| 70 to 85% | 23 | 74% |
-| 55 to 70% | 63 | 43% |
-| under 55% | 21 | 10% |
+| **85% and up** | 44 | **86%** |
+| 70 to 85% | 29 | 59% |
+| 55 to 70% | 57 | 47% |
+| under 55% | 25 | 12% |
 
-So the high-agreement lines are trusted, the low ones are left out of automatic output, and your AI model spends its effort on the middle.
+So you can mostly trust the high-agreement lines, the lowest are left out of automatic output, and your AI model spends its effort on the middle. This is the networks alone: what the model adds on top is not measured yet.
 
-<details>
-<summary><b>Fine print</b></summary>
-
-- This is the networks alone, before your AI model reviews anything. We have not measured how much the model adds.
-- It is one film and a small sample. Some settings were chosen on 26 of the 36 turns. On the other 10, which are harder shots, 25% of words were right, and 9 of the 10 words at 85% agreement or more.
-- Subtitled lines with no visible speaker are not counted. Subtitle timing is rough, so a line cut off by an edit counts as missed words.
-
-</details>
+**[See all 38 lines, misses included](docs/accuracy.md)**, or run the same test on your own footage.
 
 Models cannot do this alone yet. In a [separate blind test](https://x.com/altryne/status/2133065738084876742) on a muted podcast clip, GPT-6.3 Astra got 8.2% of the words by itself, and 71.7% once four open lip-reading networks were merged with context. That used other software, but it is the recipe LipSync follows.
 
 **What helps:** a mouth at least 30 px wide, a face turned less than 45°, good light, 24 fps or more, English.
 
 **What no lip reader can do:** tell *pat* from *bat* from *mat*. They look identical. Only context separates them, so shaky words get a dotted underline, and every video carries a small "AI lip-read" note unless you turn it off.
+
+## Guides
+
+- [**Set up each app**](docs/clients.md): Claude Code, Codex, Cursor, Claude Desktop, Gemini CLI, VS Code, Windsurf, HTTP
+- [**How AI lip reading works**](docs/how-it-works.md): every step, which sounds look the same, and what it costs in tokens
+- [**Accuracy, line by line**](docs/accuracy.md): everything it read in the test, misses included, and how to test your own footage
+- [**Better results and troubleshooting**](docs/tips.md): which footage works, how to steer the model, common errors
 
 ## Settings
 
@@ -222,6 +248,9 @@ Models cannot do this alone yet. In a [separate blind test](https://x.com/altryn
 | `LIPREADING_WAIT` | `45` | Seconds before a long call hands back control |
 
 ## FAQ
+
+**How do I find out what someone is saying in a video with no sound?**
+Install LipSync, then ask your AI to lip-read the file. You get a transcript, a confidence for every line, and the video with speech bubbles. It works best when the face is turned to the camera and the mouth is at least 30 px wide.
 
 **Can Claude or ChatGPT read lips from a video?**
 Not well on their own. They can with the right input, and this server provides it: tracked, cropped, timed mouth images, network drafts and a way to test guesses.
@@ -235,11 +264,14 @@ Tracking, the networks and rendering run on your machine. The small lip strips a
 **Do I need a GPU?**
 No. A 20-second clip took about 90 seconds from start to finish on a 4-core CPU, with both networks. CUDA and Apple Silicon are used for the networks if present.
 
+**Is it free?**
+Yes, the code is MIT licensed and everything except your AI model runs on your computer. `lipreading-mcp run` works without any AI subscription.
+
 **Which languages?**
 The bundled networks are English only. Your model can still read other languages from the strips, with lower accuracy.
 
 **Is this a lip-sync or dubbing tool?**
-No, the opposite. It does not change anyone's mouth. It reads what the mouth is saying (visual speech recognition) and adds speech bubbles.
+No, the opposite. Lip-sync tools move a mouth to match audio. This lip reader works out the words from the mouth (visual speech recognition, or VSR) and changes nobody's face.
 
 **Can I correct the words?**
 Tell your agent what to change and render again. The analysis is cached, so only the rendering is redone.
@@ -252,4 +284,4 @@ A lip-read line is a guess. Do not present it as proof that somebody said someth
 
 [Auto-AVSR](https://github.com/mpc001/auto_avsr) networks (code Apache-2.0; the authors note that the pretrained weights may carry terms from their training data, so check before commercial use) · [MediaPipe](https://github.com/google-ai-edge/mediapipe) face landmarks · [chaplin](https://github.com/amanvirparhar/chaplin) for hosting weights · [silent-read](https://github.com/hoodiefade/silent-read) and [blind-lip-reading](https://github.com/AKCodez/blind-lip-reading) for showing the merge approach works · Inter and Comic Neue fonts. Details in [NOTICE](NOTICE).
 
-Working on the code? See [AGENTS.md](AGENTS.md). MIT licensed. If this made you laugh or saved you time, a ⭐ helps other people find it.
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md). What changed: [CHANGELOG.md](CHANGELOG.md). MIT licensed. If this made you laugh or saved you time, a ⭐ helps other people find it.

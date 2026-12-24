@@ -7,6 +7,12 @@ description: Read lips in a video and return an edited video with highlighted li
 
 Use the `lipreading` MCP tools.
 
+If they are missing, the server is not installed. Show the user these commands, run them once they agree, then ask for a restart of the client:
+
+    uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync"
+    lipreading-mcp setup      # lip-reading networks, 2.2 GB, once
+    lipreading-mcp doctor     # says what is still missing
+
 1. `lipread(video)`. If it answers "Working", call it again with the same arguments.
 2. Look at the labelled frame. Note the setting, who faces whom, and which letters are the same person after a cut.
 3. Work through the turns in order.
