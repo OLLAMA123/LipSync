@@ -271,11 +271,11 @@ class Job:
 
 def _uncertain(t: Turn, floor: float = 0.55) -> str:
     """The draft for use without a judge: shaky words in [brackets], and nothing for a turn that is mostly noise."""
-    if not t.votes:
-        return t.draft
-    if agreement(t.votes) < 0.5:
+    if t.votes and agreement(t.votes) < 0.55:
         return ""
-    return " ".join(w if share >= floor else f"[{w}]" for w, share, _ in t.votes)
+    said = " ".join(w if share >= floor else f"[{w}]" for w, share, _ in t.votes) or t.draft
+    said = re.sub(r"\bi(?=$|[\]\s'])", "I", said)
+    return re.sub(r"[A-Za-z]", lambda m: m[0].upper(), said, count=1)
 
 
 def draft_text(t: Turn) -> str:

@@ -214,6 +214,10 @@ def test_shaky_drafts_show_whole_alternatives():
     assert draft_text(t) == "45% it's silly / listen to that"
     assert _uncertain(t) == ""  # too weak to show without a judge
     t.votes = [["it's", 0.9, []], ["silly", 0.5, ["listen"]]]
-    assert draft_text(t) == "70% it's {silly|listen}" and _uncertain(t) == "it's [silly]"
+    assert draft_text(t) == "70% it's {silly|listen}" and _uncertain(t) == "It's [silly]"
     t.votes = [["it's", 0.95, []], ["silly", 0.9, []]]
     assert draft_text(t) == "92% it's silly"
+    t.votes = [[w, 0.9, []] for w in "well i think i'm in".split()]
+    assert _uncertain(t) == "Well I think I'm in"
+    t.votes = [["i", 0.9, []], ["just", 0.9, []]]
+    assert _uncertain(t) == "I just"

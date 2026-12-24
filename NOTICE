@@ -18,3 +18,9 @@ Downloaded at run time, not included here:
 - Auto-AVSR model weights, only with the optional [reader] extra. Their authors note that
   pretrained weights may carry terms derived from the data they were trained on. Check
   those terms before commercial use.
+
+Demo footage in demo/
+  Tears of Steel, (CC) Blender Foundation | mango.blender.org
+  Creative Commons Attribution 3.0, https://creativecommons.org/licenses/by/3.0/
+  Trimmed, silenced, and overlaid with lip outlines and speech bubbles. The MIT license of this
+  repository does not cover this footage.

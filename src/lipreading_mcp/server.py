@@ -31,7 +31,7 @@ You are the reader and the judge. Drafts come from lip-reading networks when ins
 Read well:
 - Go by mouth shape, not by what you expect. p/b/m look identical, so do f/v, t/d/n/l/s/z, k/g/h, sh/ch/j. A cyan bar marks lips touching (p b m).
 - Match the length and the timing of closures. "opens 5x" is a floor on syllables, since quick ones blur together; people say 4-6 a second. Then use the setting, who is talking to whom and the previous turn to choose between look-alikes.
-- Write 3+ different full-sentence guesses per doubtful turn and let `score` rank them. Close scores mean you cannot tell.
+- Write 3+ different full-sentence guesses per doubtful turn and let `score` rank them. Close scores mean you cannot tell. Names score low because the networks rarely know them.
 - A turn is only a moving mouth. Skip it if the strip shows a smile, a yawn or chewing.
 - People get new letters after a cut. names={"C": "A"} tells render that C is A again.
 - Never invent. Put [brackets] around words you are unsure of; leave a turn out if it is unreadable and say so.

@@ -26,7 +26,7 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("install", help="add this server to an AI client")
     c.add_argument("client", nargs="?", choices=CLIENTS, help="leave out to print the config for any client")
     c = sub.add_parser("setup", help="download the models now instead of on first use")
-    c.add_argument("--readers", default="a", help="which lip-reading networks: a, or a,b for two that vote")
+    c.add_argument("--readers", default="a,b", help="which lip-reading networks: a, or a,b for two that vote (default)")
     sub.add_parser("doctor", help="check that everything works")
     c = sub.add_parser("run", help="lip-read one video without an AI client")
     c.add_argument("video", help="file or link")
@@ -125,6 +125,7 @@ def _install(a: argparse.Namespace) -> int:
 
 def _setup(a: argparse.Namespace) -> int:
     from .faces import model_path
+    from .media import MediaError
     from .readers import autoavsr
 
     for name in ("detector", "landmarker"):
@@ -135,8 +136,14 @@ def _setup(a: argparse.Namespace) -> int:
         )
         return 0
     want = [n for n in ("a", "b") if n in a.readers.lower()]
-    for name in [*want, "lm"]:
-        autoavsr.fetch(name, lambda s: print(f"\r{s}   ", end="", file=sys.stderr, flush=True))
+    for name in ["lm", *want]:
+        try:
+            autoavsr.fetch(name, lambda s: print(f"\r{s}   ", end="", file=sys.stderr, flush=True))
+        except MediaError as e:
+            if name != "b":
+                raise
+            print(f"\nskipped the second network, the first one works without it: {e}", file=sys.stderr)
+            continue
         print(f"\r{autoavsr.CHECKPOINTS[name][0]}: ready" + " " * 40)
     return 0
 

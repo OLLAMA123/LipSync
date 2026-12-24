@@ -5,7 +5,9 @@
 
 **Give Claude, Codex or any AI agent a silent video. Get it back with the lips highlighted and speech bubbles showing what people are saying.**
 
-<img src="demo/hero.webp" alt="AI lip reading demo: lips outlined in green and blue with speech bubbles above people's heads, each word lighting up as it is spoken" width="880">
+<img src="demo/hero.webp" alt="AI lip reading demo on a silent film clip: glowing lip outlines and speech bubbles, with words like 'I just want to be awesome in space' and 'You broke my heart' read from the lips" width="880">
+
+<sub><b>Real output.</b> No audio, no subtitles, no corrections: one command read these words from silent pixels. <a href="demo/hero.mp4">Watch in HD</a></sub>
 
 [![License: MIT](https://img.shields.io/badge/license-MIT-3DFF88)](LICENSE)
 [![Python 3.11+](https://img.shields.io/badge/python-3.11+-4CC9FF)](pyproject.toml)
@@ -24,8 +26,8 @@ You have seen the clips: a muted crowd shot, a couple arguing courtside, and an 
 
 - **Finds who is talking and when.** Several people, scene cuts, faces that turn away and come back.
 - **Cheap to read.** A sentence costs about 300 image tokens, not 67,000.
-- **Two kinds of reader.** Your model judges. Optional open-source lip-reading networks draft and vote, word by word.
-- **Checks guesses.** Every sentence is scored against the measured mouth shapes, so the model cannot just make something up that sounds nice.
+- **Two kinds of reader.** Open-source lip-reading networks draft and vote, word by word. Your model judges, using context they do not have.
+- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [86% of words right at the top, 10% at the bottom](#how-accurate-is-ai-lip-reading).
 - **Looks finished.** Glowing lip outlines, bubbles that follow heads and dodge faces, words that light up as they are spoken, five themes.
 - **Works everywhere MCP does.** Claude Code, Codex, Claude Desktop, Cursor, Gemini CLI, VS Code, Windsurf.
 
@@ -41,7 +43,7 @@ uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSy
 lipreading-mcp setup
 ```
 
-Then connect your client:
+`setup` downloads the lip-reading networks (2.2 GB, once). Then connect your client:
 
 | Client | Command |
 | --- | --- |
@@ -113,14 +115,27 @@ lipreading-mcp run clip.mp4 --theme neon --also srt
 
 ## Demos
 
-| | |
-| --- | --- |
-| [**Two people, wide shot**](demo/bridge.mp4) · `clean` | [**Close-up across cuts**](demo/close.mp4) · `neon` |
-| [**Three people, one talking**](demo/trio.mp4) · `comic` | [**Over the shoulder, with a name**](demo/listen.mp4) · `glass` |
+**Read by AI from silent video, nothing corrected:**
+
+| Actually said | Read from the lips | Agreement |
+| --- | --- | ---: |
+| ...and I just want to be awesome in space. | I just want to be awesome in space | 100% |
+| You broke my heart. | You broke my heart | 100% |
+| We have to follow our passions. | We have to follow our passion | 98% |
+| You forgot me on earth. | You forgot me on earth | 87% |
+| Why don't you just admit that you're... | Why don't you just admit that your | 73% |
+| ...you have your robotics, and I just want to be awesome in space. | Robotics and I just want to be awesome especially | 71% |
+| Look, Celia. | Garcia | 42%, left out |
+
+Watch: [**highlights**](demo/hero.mp4) · [**two people, wide shot**](demo/bridge.mp4), with a miss in it · [**close-up in neon**](demo/close.mp4). We picked the scenes, not the words. [All the numbers are below](#how-accurate-is-ai-lip-reading).
+
+**Five themes:**
 
 <img src="demo/themes.jpg" alt="Five speech bubble themes for lip-read video: clean, glass, neon, comic and caption" width="880">
 
-<sub>Footage: <a href="https://mango.blender.org">Tears of Steel</a>, (CC) Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, trimmed and drawn on. The words in these demos are the film's own subtitles, so they show the tracking, timing and design. They are not a claim about accuracy.</sub>
+Also in [comic with three people](demo/trio.mp4) and [glass with a name tag](demo/listen.mp4). These two clips and the picture show the design, so their words are the film's own subtitles.
+
+<sub>Footage: <a href="https://mango.blender.org">Tears of Steel</a>, (CC) Blender Foundation, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, trimmed and drawn on.</sub>
 
 ## How it works
 
@@ -144,7 +159,7 @@ A frontier model looking at whole frames is a poor lip reader: the mouth is a fe
 2.33.  2.50M  2.75A  2.96M  3.00.  3.21M  3.25.  3.33A  3.50M  3.58A  3.71M  3.87A  4.04.
 ```
 
-Yellow is the time. A cyan bar means the lips measurably touched, which narrows that sound to p, b or m. The line under it is the same thing as text: `M` shut, `F` lip under teeth, `O` rounded, `A` open, `E` spread.
+The networks drafted this line as "we have to follow our passion", at 98% agreement. Yellow is the time. A cyan bar means the lips measurably touched, which narrows that sound to p, b or m. The line under it is the same thing as text: `M` shut, `F` lip under teeth, `O` rounded, `A` open, `E` spread.
 
 ### Token cost
 
@@ -170,21 +185,39 @@ Long videos never hit client timeouts. A call returns within 45 seconds and pick
 
 ## How accurate is AI lip reading?
 
-Better than you would guess with help, and bad without it.
+Good on clear speech, poor on hard shots, and this tool tells you which one you are looking at.
 
-In a [blind test on a muted 52-second podcast clip](https://x.com/altryne/status/2133065738084876742), GPT-6.3 Astra alone got **8.2%** of the words. Four open lip-reading networks merged with context got **71.7%**. That result is why LipSync does not just show frames to a model. It follows the same recipe: original-pixel crops, several views of each mouth, networks that vote, and a language model that settles the split words from context.
+We ran the two networks on *Tears of Steel* with the sound off and compared the result with the film's subtitles: 36 speaking turns, 194 words, with cuts, head turns and mouths as small as 17 px. They got **43% of the words** right overall. What matters more is that the agreement score knew which ones:
 
-That test used other software, so do not read 71.7% as this project's score.
+| Agreement | Words read | Right |
+| --- | ---: | ---: |
+| **85% and up** | 43 | **86%** |
+| 70 to 85% | 23 | 74% |
+| 55 to 70% | 63 | 43% |
+| under 55% | 21 | 10% |
+
+So the high-agreement lines are trusted, the low ones are left out of automatic output, and your AI model spends its effort on the middle.
+
+<details>
+<summary><b>Fine print</b></summary>
+
+- This is the networks alone, before your AI model reviews anything. We have not measured how much the model adds.
+- It is one film and a small sample. Some settings were chosen on 26 of the 36 turns. On the other 10, which are harder shots, 25% of words were right, and 9 of the 10 words at 85% agreement or more.
+- Subtitled lines with no visible speaker are not counted. Subtitle timing is rough, so a line cut off by an edit counts as missed words.
+
+</details>
+
+Models cannot do this alone yet. In a [separate blind test](https://x.com/altryne/status/2133065738084876742) on a muted podcast clip, GPT-6.3 Astra got 8.2% of the words by itself, and 71.7% once four open lip-reading networks were merged with context. That used other software, but it is the recipe LipSync follows.
 
 **What helps:** a mouth at least 30 px wide, a face turned less than 45°, good light, 24 fps or more, English.
 
-**What no lip reader can do:** tell *pat* from *bat* from *mat*. They look identical. Only context separates them, so words the reader is unsure of are marked with a dotted underline, and every video carries a small "AI lip-read" note unless you turn it off.
+**What no lip reader can do:** tell *pat* from *bat* from *mat*. They look identical. Only context separates them, so shaky words get a dotted underline, and every video carries a small "AI lip-read" note unless you turn it off.
 
 ## Settings
 
 | Variable | Default | |
 | --- | --- | --- |
-| `LIPREADING_READERS` | `a` | `a,b` runs a second network that votes too. `off` disables them. |
+| `LIPREADING_READERS` | all downloaded | `a` uses only the stronger network and reads about twice as fast. `off` disables them. |
 | `LIPREADING_CACHE` | `~/.cache/lipreading-mcp` | Models, downloads and finished analysis |
 | `LIPREADING_WAIT` | `45` | Seconds before a long call hands back control |
 
@@ -200,7 +233,7 @@ Yes, that is what it is for. Audio is never used for reading. If the source has 
 Tracking, the networks and rendering run on your machine. The small lip strips and labelled frames go to whichever AI model you are using.
 
 **Do I need a GPU?**
-No. It uses CUDA or Apple Silicon for the networks if present. Tracking and rendering run on the CPU.
+No. A 20-second clip took about 90 seconds from start to finish on a 4-core CPU, with both networks. CUDA and Apple Silicon are used for the networks if present.
 
 **Which languages?**
 The bundled networks are English only. Your model can still read other languages from the strips, with lower accuracy.
