@@ -221,3 +221,12 @@ def test_shaky_drafts_show_whole_alternatives():
     assert _uncertain(t) == "Well I think I'm in"
     t.votes = [["i", 0.9, []], ["just", 0.9, []]]
     assert _uncertain(t) == "I just"
+
+
+def test_download_errors_say_what_to_do():
+    from lipreading_mcp.media import _why
+
+    bot = _why("ERROR: [youtube] abc: Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies")
+    assert "signed-in" in bot and "give you the file" in bot and "--cookies" not in bot
+    assert "network" in _why("ERROR: Unable to connect to proxy: Tunnel connection failed: 403")
+    assert "HTTP Error 404" in _why("ERROR: HTTP Error 404: Not Found")

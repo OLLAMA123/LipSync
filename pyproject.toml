@@ -33,7 +33,7 @@ dependencies = [
   "pillow>=11",
   "imageio-ffmpeg>=0.6",
   "cmudict>=1.1",
-  "yt-dlp",
+  "yt-dlp[default,deno]>=2026.12", # YouTube needs a JavaScript runtime
 ]
 
 [project.optional-dependencies]

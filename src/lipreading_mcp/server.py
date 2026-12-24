@@ -117,7 +117,7 @@ async def lipread(
         lines.append(f"local reader {job.reader}. Read the strips yourself with look.")
     elif job.reader:
         lines.append(f"drafts by {job.reader}")
-    else:
+    elif job.turns:
         lines.append("no local reader installed, so no drafts: read each turn yourself with look, then score")
     lines += [_row(t) for t in job.turns] or [
         "Nobody seems to be speaking. If you disagree, use a range such as A@1.0-3.5."

@@ -30,7 +30,8 @@
 | No turn for somebody who is talking | Their face is lost or the mouth barely moves. | Ask for a range by hand: "look at B from 4 to 6 seconds". |
 | Turns with no words | The networks are not installed. | Install with `[reader]`, then `lipreading-mcp setup`. |
 | `MediaPipe needs the system GL libraries` | Linux without a desktop. | `sudo apt-get install -y libegl1 libgles2` |
-| `Could not download that link` | The site needs a login, or changed. | Download the video yourself and give the file. |
+| `The site wants a signed-in visitor` | YouTube and others often refuse cloud servers and VPNs. | Download the video yourself and give the file. |
+| `Could not download that link` | The site changed, or the video is gone. | `uv tool upgrade lipreading-mcp`, or give the file. |
 | `the host returned a web page instead of the weights` | The second network's host is busy. | Try later. The first network works without it. |
 | The app says the server did not start | It cannot find the command. | `lipreading-mcp install` prints the full path to use. |
 | The wrong person has the bubble | Letters change after a cut. | "C is A again" is enough. |

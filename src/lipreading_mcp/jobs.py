@@ -313,7 +313,7 @@ def open_job(
             _prune()
             job = Job(id, source, info, start, duration, people)
         _jobs[id] = job
-        if job.people and (not autoavsr.wanted() or (job.reader and "unavailable" not in job.reader)):
+        if job.people and (not autoavsr.wanted() or not job.turns or (job.reader and "unavailable" not in job.reader)):
             return job, None
         return job, task(id, job.analyse)
 

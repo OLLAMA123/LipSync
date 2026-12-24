@@ -186,6 +186,7 @@ def resolve(video: str) -> str:
         "merge_output_format": "mp4",
         "ffmpeg_location": ffmpeg(),
         "noplaylist": True,
+        "js_runtimes": {"deno": {}, "node": {}, "bun": {}},
         "quiet": True,
         "no_warnings": True,
         "noprogress": True,
@@ -196,13 +197,23 @@ def resolve(video: str) -> str:
             info = ydl.extract_info(video)
             path = ydl.prepare_filename(info)
     except yt_dlp.utils.DownloadError as e:
-        raise MediaError(f"Could not download that link: {str(e)[:300]}") from e
+        raise MediaError(_why(str(e))) from e
     if os.path.isfile(path):
         return path
     done = [p for p in folder.glob(f"{key}.*") if p.suffix not in (".part", ".ytdl")]
     if not done:
         raise MediaError("The download finished but produced no file.")
     return str(done[0])
+
+
+def _why(error: str) -> str:
+    """yt-dlp's errors run long and suggest its own flags. Say what the user can do instead."""
+    ask = "Ask the user to download the video and give you the file."
+    if re.search(r"not a bot|sign in|log ?in|cookies|private video", error, re.I):
+        return f"The site wants a signed-in visitor before it hands over this video. {ask}"
+    if re.search(r"proxy|tunnel|name resolution|getaddrinfo|network is unreachable", error, re.I):
+        return f"This machine's network does not let me reach the site. {ask}"
+    return f"Could not download that link. {ask} Details: {error.removeprefix('ERROR: ')[:160]}"
 
 
 class _Quiet:

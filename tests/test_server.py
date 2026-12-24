@@ -95,6 +95,19 @@ async def test_long_work_returns_early_and_resumes(clip, monkeypatch):
 
 
 @pytest.mark.anyio
+async def test_silence_does_not_look_like_a_missing_reader(clip, monkeypatch, fake_tracking):
+    monkeypatch.setattr(jobs, "find_turns", lambda *_: [])
+    monkeypatch.setattr(jobs.autoavsr, "wanted", lambda: ["a"])
+    async with Client(mcp) as c:
+        for _ in range(2):
+            r = text(await c.call_tool("lipread", {"video": clip.path}))
+            assert "Nobody seems to be speaking" in r and "no local reader" not in r
+            jobs._jobs.clear()
+            jobs._tasks.clear()
+    assert len(fake_tracking) == 1  # the second call used the saved analysis
+
+
+@pytest.mark.anyio
 async def test_mistakes_get_useful_answers(clip):
     async with Client(mcp) as c:
         r = await c.call_tool("lipread", {"video": "/no/such/file.mp4"})
