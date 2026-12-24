@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import dataclass
+from functools import lru_cache
 
 
 @dataclass
@@ -21,6 +22,7 @@ class Reading:
 Slot = dict[str, float]
 
 
+@lru_cache(maxsize=20000)
 def _lookalike_cost(a: str, b: str) -> float:
     """Substituting a word that looks the same on the lips is cheap, so it aligns to it."""
     if a == b:

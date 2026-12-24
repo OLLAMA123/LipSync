@@ -97,14 +97,131 @@ async def test_long_work_returns_early_and_resumes(clip, monkeypatch):
 @pytest.mark.anyio
 async def test_silence_does_not_look_like_a_missing_reader(clip, monkeypatch, fake_tracking):
     monkeypatch.setattr(jobs, "find_turns", lambda *_: [])
-    monkeypatch.setattr(jobs.autoavsr, "wanted", lambda: ["a"])
+    monkeypatch.delenv("LIPREADING_READERS")
+    monkeypatch.setattr(jobs.panel, "installed", lambda: True)
     async with Client(mcp) as c:
         for _ in range(2):
             r = text(await c.call_tool("lipread", {"video": clip.path}))
-            assert "Nobody seems to be speaking" in r and "no local reader" not in r
+            assert "Nobody seems to be speaking" in r and "no networks" not in r and "Ask the user" not in r
             jobs._jobs.clear()
             jobs._tasks.clear()
     assert len(fake_tracking) == 1  # the second call used the saved analysis
+
+
+class FakePanel:
+    """Reads the names of its networks aloud."""
+
+    asked = []
+
+    def __init__(self, names, note=""):
+        self.networks, self.note = [type("Net", (), {"name": n}) for n in names], note
+
+    def read(self, turns, expect, on):
+        FakePanel.asked.append(([n.name for n in self.networks], expect))
+        said = " ".join(["network", *(n.name for n in self.networks), *expect])
+        return [(said, [], [[w, 0.9, {}] for w in said.split()]) for _ in turns]
+
+
+@pytest.fixture
+def networks(monkeypatch):
+    FakePanel.asked.clear()
+    monkeypatch.delenv("LIPREADING_READERS")
+    monkeypatch.setattr(jobs.panel, "installed", lambda: True)
+    monkeypatch.setattr(jobs.panel, "shared", lambda names, *_, **__: FakePanel(names))
+    return FakePanel
+
+
+@pytest.mark.anyio
+async def test_it_has_the_user_asked_before_reading(clip, networks):
+    async with Client(mcp) as c:
+        assert "First ask the user ONE short question" in c.instructions
+        r = await c.call_tool("lipread", {"video": clip.path})
+        assert "Ask the user one question now" in text(r) and "networks=4" in text(r) and "A1" in text(r)
+        assert [k.type for k in r.content] == ["text", "image"] and not networks.asked
+
+        answer = {"video": clip.path, "networks": 2, "expect": ["Celia", " "]}
+        r = await c.call_tool("lipread", answer)
+        assert "90% network a c Celia" in text(r) and "Ask the user" not in text(r)
+        assert [k.type for k in r.content] == ["text"]  # the frame came with the question
+        r = await c.call_tool("lipread", answer)
+        assert [k.type for k in r.content] == ["text", "image"] and len(networks.asked) == 1
+
+        # More networks later keep the names. No answer at all keeps what was read.
+        r = await c.call_tool("lipread", {"video": clip.path, "networks": 4})
+        assert "network a c b d Celia" in text(r) and "drafts by 4 networks" in text(r)
+        jobs._jobs.clear()
+        for more in ({}, {"networks": 2}):
+            r = await c.call_tool("lipread", {"video": clip.path, **more})
+            assert "network a c b d Celia" in text(r) and len(networks.asked) == 2
+        r = await c.call_tool("lipread", {"video": clip.path, "duration": 3, "expect": ["Celia"]})
+        assert "network a c Celia" in text(r)
+
+
+@pytest.mark.anyio
+async def test_changing_your_mind_while_it_reads(clip, networks, monkeypatch):
+    import threading
+
+    from lipreading_mcp import server
+
+    gate, real = threading.Event(), networks.read
+    monkeypatch.setattr(networks, "read", lambda *a: (gate.wait(20), real(*a))[1])
+    async with Client(mcp) as c:
+        await c.call_tool("lipread", {"video": clip.path})
+        monkeypatch.setattr(server, "WAIT", 0.3)
+        r = text(await c.call_tool("lipread", {"video": clip.path, "networks": 2}))
+        assert "Call lipread again" in r
+        gate.set()
+        monkeypatch.setattr(server, "WAIT", 20)
+        r = text(await c.call_tool("lipread", {"video": clip.path, "networks": 4}))
+        assert "network a c b d" in r and len(networks.asked) == 2
+
+
+@pytest.mark.anyio
+async def test_networks_fixed_in_the_config_are_not_asked_about(clip, networks, monkeypatch):
+    monkeypatch.setenv("LIPREADING_READERS", "a")
+    async with Client(mcp) as c:
+        r = text(await c.call_tool("lipread", {"video": clip.path, "networks": 4}))
+        assert "network a" in r and "drafts by 1 network " in r and "Ask the user" not in r
+
+
+@pytest.mark.anyio
+async def test_a_failed_download_is_told_and_not_repeated_at_once(clip, networks, monkeypatch):
+    tries = []
+
+    def shared(names, *_, **__):
+        tries.append(names)
+        if len(tries) == 1:
+            raise jobs.MediaError("the host has reached its download limit for today")
+        return FakePanel(["a"], "Left out for now. BRAVEn: no host")
+
+    monkeypatch.setattr(jobs.panel, "shared", shared)
+    call = {"video": clip.path, "networks": 4}
+    async with Client(mcp) as c:
+        for _ in range(2):
+            r = text(await c.call_tool("lipread", call))
+            assert "no drafts: the host has reached its download limit" in r and len(tries) == 1
+        jobs.get_job(r.split()[1]).tried -= 601
+        for _ in range(2):
+            r = text(await c.call_tool("lipread", call))
+            assert "network a" in r and "Left out for now" in r and len(tries) == 2
+
+
+@pytest.mark.anyio
+async def test_a_failure_is_reported_once_and_then_tried_again(clip, monkeypatch):
+    real, tries = jobs.track, []
+
+    def track(*a):
+        tries.append(1)
+        if len(tries) == 1:
+            raise jobs.MediaError("cannot decode")
+        return real(*a)
+
+    monkeypatch.setattr(jobs, "track", track)
+    async with Client(mcp) as c:
+        r = await c.call_tool("lipread", {"video": clip.path})
+        assert r.is_error and "cannot decode" in text(r)
+        r = await c.call_tool("lipread", {"video": clip.path})
+        assert not r.is_error and "A1" in text(r) and len(tries) == 2
 
 
 @pytest.mark.anyio
@@ -146,3 +263,11 @@ async def test_mistakes_get_useful_answers(clip):
         assert r.is_error and "source video" in text(r)
         r = await c.call_tool("render", {"job": job, "text": {"A1": "x"}, "names": {"Z": "Zed"}})
         assert r.is_error and "Z" in text(r)
+
+
+def test_command_line_says_why_nothing_was_read(clip, networks, monkeypatch, capsys):
+    from lipreading_mcp import cli, jobs
+
+    monkeypatch.setattr(jobs, "find_turns", lambda *a: [])
+    assert cli.main(["run", clip.path, "--networks", "2"]) == 1
+    assert "nobody is seen talking" in capsys.readouterr().err

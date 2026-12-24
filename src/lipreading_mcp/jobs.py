@@ -25,7 +25,7 @@ from .faces import Person, track
 from .lips import Mouth, Turn, find_turns, measure, syllables
 from .media import Info, MediaError, cache_dir, probe
 from .merge import agreement, compact
-from .readers import autoavsr
+from .readers import panel
 from .render import THEMES, Line, Scene, plain, subtitles
 
 LONGEST = 180.0  # seconds of video per job
@@ -37,6 +37,7 @@ class Task:
 
     def __init__(self, run: Callable[[Task], object]):
         self.stage, self.fraction, self.result, self.error = "queued", 0.0, None, None
+        self.told = False  # somebody was given the error
         self.finished = threading.Event()
         self.began = time.monotonic()
         threading.Thread(target=self._go, args=(run,), daemon=True).start()
@@ -79,7 +80,13 @@ class Job:
         self.cuts: list[int] = []
         self.fps = 25.0
         self.turns: list[Turn] = []
-        self.reader = ""  # which networks drafted the text
+        self.networks: list[str] = []  # which networks drafted the text
+        self.expect: list[str] = []  # names and words they were told to listen for
+        self.asked: list | None = None  # the last request for networks, and when, to not retry a failure at once
+        self.tried = 0.0
+        self.note = ""  # why some or all of the chosen networks are missing
+        self.busy: Task | None = None
+        self.shown = False  # the labelled frame was returned with the question to the user
         self._mouths: dict[str, Mouth] = {}
 
     # -- storage
@@ -101,7 +108,8 @@ class Job:
             os.replace(tmp, tracks)
         meta = {
             "source": self.source, "info": self.info.dict(), "start": self.start, "duration": self.duration,
-            "people_max": self.people_max, "fps": self.fps, "cuts": self.cuts, "reader": self.reader,
+            "people_max": self.people_max, "fps": self.fps, "cuts": self.cuts, "networks": self.networks, "note": self.note,
+            "expect": self.expect,
             "people": [[p.label, p.first, p.again] for p in self.people], "turns": [t.dict() for t in self.turns],
         }  # fmt: skip
         tmp = self.folder / "job.tmp"
@@ -120,7 +128,8 @@ class Job:
         except (OSError, ValueError, KeyError):
             return None
         job = cls(id, meta["source"], Info(**meta["info"]), meta["start"], meta["duration"], meta["people_max"])
-        job.fps, job.cuts, job.reader = meta["fps"], meta["cuts"], meta["reader"]
+        for k in ("fps", "cuts", "networks", "note", "expect"):
+            setattr(job, k, meta[k])
         job.people = [
             Person(label, first, arrays[f"p{n}"], arrays[f"s{n}"], again)
             for n, (label, first, again) in enumerate(meta["people"])
@@ -193,50 +202,63 @@ class Job:
 
     def evidence(self, t: Turn) -> tuple[str, Callable]:
         p, (a, b) = self.person(t.who), self.window(t)
-        return f"{self.id}:{t.who}:{a}-{b}", lambda: autoavsr.mouth_crops(self.info, p, self.fps, self.start, a, b)
+        return f"{self.id}:{t.who}:{a}-{b}", lambda: panel.mouth_crops(self.info, p, self.fps, self.start, a, b)
 
     # -- work
 
-    def analyse(self, on: Task) -> Job:
-        if not self.people:
-            autoavsr.warm_up()  # reading 2 GB from disk can take as long as finding the faces
-            on.at("tracking faces")
-            self.people, self.cuts, self.fps = track(
-                self.info, self.start, self.duration, self.people_max, lambda f: on.at("tracking faces", f)
-            )
-            self.turns = find_turns(self.people, self.fps, self.start)
-            self.save()
-        if self.turns:
-            self.draft(on)
-        return self
+    def find(self, on: Task) -> None:
+        on.at("tracking faces")
+        self.people, self.cuts, self.fps = track(
+            self.info, self.start, self.duration, self.people_max, lambda f: on.at("tracking faces", f)
+        )
+        self.turns = find_turns(self.people, self.fps, self.start)
+        self.save()
 
-    def draft(self, on: Task) -> None:
-        """Let the local lip-reading networks write a first version, if they are installed."""
+    def read(self, names: list[str], expect: list[str] | None = None) -> Task | None:
+        """Let these networks draft the words. None when they already have, or there is nothing to read."""
+        if self.busy and not self.busy.finished.is_set():
+            return self.busy
+        if not self.turns or not names or not panel.installed():
+            return None
+        expect = self.expect if expect is None else [w for e in expect if (w := plain(e))][:40]
+        if expect == self.expect and set(names) <= set(self.networks):
+            return None
+        want = [names, expect]
+        if want == self.asked and time.monotonic() - self.tried < 600:
+            return None  # some could not be downloaded a moment ago
+        self.asked = want
+        self.busy = Task(lambda on: self.draft(on, names, expect))
+        return self.busy
+
+    def draft(self, on: Task, names: list[str], expect: list[str]) -> None:
+        on.at("loading the lip-reading networks")
         try:
-            if autoavsr.wanted():
-                on.at("loading the lip-reading networks")
-            readers = autoavsr.shared(on.at)
+            readers = panel.shared(names, on.at)
         except MediaError as e:  # e.g. the weights could not be downloaded: carry on without
-            self.reader = f"unavailable ({e})"
+            self.note, self.tried = str(e), time.monotonic()
             self.save()
             return
-        if readers is None:
-            return
-        for n, t in enumerate(self.turns):
-            on.at(f"reading lips, turn {n + 1} of {len(self.turns)}", (n + 0.5) / len(self.turns))
-            if t.draft or t.mouth_px < 14:
-                continue
-            t.draft, t.options, t.votes = readers.read(*self.evidence(t))
-        self.reader = f"{len(readers.models)} Auto-AVSR network{'s' * (len(readers.models) > 1)}"
+        turns = [t for t in self.turns if t.mouth_px >= 14]
+        count = len(readers.networks)
+
+        def progress(n: int, i: int) -> None:
+            part = f"network {n + 1} of {count}, turn {i + 1} of {len(turns)}"
+            on.at(f"reading lips, {part}", (n * len(turns) + i + 0.5) / (count * len(turns)))
+
+        drafts = readers.read([self.evidence(t) for t in turns], expect, progress)
+        for t, got in zip(turns, drafts, strict=True):
+            t.draft, t.options, t.votes = got
+        self.networks, self.expect, self.note = [n.name for n in readers.networks], expect, readers.note
+        self.tried = time.monotonic()
         self.save()
 
     def score(self, t: Turn, guesses: list[str]) -> list[dict]:
         m = self.mouth(t)
         clean = [plain(g) for g in guesses]
         rows = [{"text": g, "shape": fit.score(m, c)} for g, c in zip(guesses, clean, strict=True)]
-        readers = autoavsr.shared(download=False)
+        readers = panel.shared(self.networks, download=False)
         if readers:
-            for row, s in zip(rows, readers.score(*self.evidence(t), clean), strict=True):
+            for row, s in zip(rows, readers.score(*self.evidence(t), clean, self.expect), strict=True):
                 row["reader"] = round(s, 1)
         # The networks see far more than lip geometry, so geometry only breaks near-ties.
         rows.sort(key=lambda r: r.get("reader", 0.0) + r["shape"] * (0.02 if readers else 1.0), reverse=True)
@@ -249,7 +271,7 @@ class Job:
                 raise MediaError(
                     "Nothing to write in the bubbles yet. Read the lips with `look`, then pass text={turn: words}."
                 )
-        readers = autoavsr.shared(download=False)
+        readers = panel.shared(self.networks, download=False)
         out = []
         for key, said in text.items():
             words = plain(said)
@@ -286,7 +308,12 @@ def draft_text(t: Turn) -> str:
     if not t.votes:
         return t.draft
     sure = agreement(t.votes)
-    return f"{sure:.0%} " + (compact(t.votes) if sure >= 0.7 else " / ".join([t.draft, *t.options[:2]]))
+    if sure < 0.7:
+        return f"{sure:.0%} " + " / ".join([t.draft, *t.options])
+    line = compact(t.votes)
+    known = set(re.findall(r"[\w']+", line))
+    # A single network that heard a different word is worth a few tokens: it can be the hint to a name.
+    return f"{sure:.0%} " + " / ".join([line, *(o for o in t.options if set(o.split()) - known)])
 
 
 _jobs: dict[str, Job] = {}
@@ -295,7 +322,7 @@ _jobs: dict[str, Job] = {}
 def open_job(
     path: str, source: str, start: float = 0.0, duration: float = 0.0, people: int = 6
 ) -> tuple[Job, Task | None]:
-    """The job for this clip. The task is None when the result is already there."""
+    """The job for this clip. The task finds the faces and is None when they are known already."""
     info = probe(path)
     start = max(0.0, start)
     if info.duration and start >= info.duration:
@@ -303,29 +330,29 @@ def open_job(
     rest = (info.duration or LONGEST) - start
     duration = round(min(duration if duration > 0 else rest, rest, LONGEST), 3)
     stat = os.stat(path)
-    key = f"v4|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
+    key = f"v5|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
     id = hashlib.sha256(key.encode()).hexdigest()[:8]
     with _opening:
-        running = _tasks.get(id)
-        if running and not running.finished.is_set():
-            return _jobs[id], running
-        if id in _jobs and not (running and running.error):
-            return _jobs[id], None
-        job = Job.load(id)
-        if job is None:
-            _prune()
-            job = Job(id, source, info, start, duration, people)
-        _jobs[id] = job
-        if job.people and (not autoavsr.wanted() or not job.turns or (job.reader and "unavailable" not in job.reader)):
+        job = _jobs.get(id)
+        failed = job and job.busy and job.busy.error
+        if job and job.busy and (not job.busy.finished.is_set() or (failed and not job.busy.told)):
+            return job, job.busy  # a failure is reported once, then tried again
+        if job is None or failed:
+            job = Job.load(id)
+        _jobs[id] = job = job or Job(id, source, info, start, duration, people)
+        if job.people or job.busy:
             return job, None
-        return job, task(id, job.analyse)
+        _prune()
+        job.busy = Task(job.find)
+        return job, job.busy
 
 
 def get_job(id: str) -> Job:
-    running = _tasks.get(id)
-    if running and not running.finished.is_set():
-        raise MediaError(f"Job {id} is still working ({running.status()}). Call lipread again with the same arguments.")
     job = _jobs.get(id) or Job.load(id)
+    if job and job.busy and not job.busy.finished.is_set():
+        raise MediaError(
+            f"Job {id} is still working ({job.busy.status()}). Call lipread again with the same arguments."
+        )
     if job is None:
         raise MediaError(f"No job {id!r}. Call lipread(video) first and use the job id it returns.")
     _jobs[id] = job

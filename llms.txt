@@ -4,7 +4,7 @@
 
 Install: `uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync"`, then `lipreading-mcp setup`, then `lipreading-mcp install claude` (or codex, cursor, gemini, vscode, windsurf, claude-desktop).
 
-Tools: `lipread` (track faces, find speaking turns, draft words), `look` (token-cheap lip strips), `score` (rank guesses against the lips), `render` (final video, subtitles).
+Tools: `lipread` (ask the user first, track faces, find speaking turns, draft words with up to four lip-reading networks), `look` (token-cheap lip strips), `score` (rank guesses against the lips), `render` (final video, subtitles).
 
 Without an agent: `lipreading-mcp run clip.mp4 --also srt`.
 

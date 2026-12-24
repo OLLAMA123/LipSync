@@ -1,9 +1,11 @@
-"""Auto-AVSR visual speech recogniser, reduced to what inference needs.
+"""Visual speech recognisers, reduced to what inference needs.
 
-3D-conv + ResNet-18 front end, Conformer encoder, Transformer decoder, CTC head, plus the
-subword language model. Module names mirror the published checkpoints so weights load as is.
+3D-conv + ResNet-18 front end, Conformer (Auto-AVSR) or Transformer (RAVEn, BRAVEn) encoder,
+Transformer decoder, CTC head, plus the subword language models. Module names mirror the
+published checkpoints so weights load as is.
 
-Derived from ESPnet and Auto-AVSR (Apache-2.0, Shigeki Karita, Pingchuan Ma et al.).
+Derived from ESPnet and Auto-AVSR (Apache-2.0, Shigeki Karita, Pingchuan Ma et al.) and from
+RAVEn (MIT, Alexandros Haliassos et al.).
 """
 
 from __future__ import annotations
@@ -146,6 +148,20 @@ class ConformerLayer(nn.Module):
         return self.norm_final(x)
 
 
+class TransformerLayer(nn.Module):
+    """The RAVEn encoder layer: batch norm before the feed-forward part, a learned scale on both."""
+
+    def __init__(self, dim: int, heads: int, hidden: int):
+        super().__init__()
+        self.self_attn, self.feed_forward = RelAttention(heads, dim, legacy=False), FeedForward(dim, hidden)
+        self.norm_mha, self.norm_ff = _norm(dim), nn.BatchNorm1d(dim)
+        self.gamma_mha, self.gamma_ff = nn.Parameter(torch.ones(dim)), nn.Parameter(torch.ones(dim))
+
+    def forward(self, x: Tensor, pos: Tensor) -> Tensor:
+        x = x + self.gamma_mha * self.self_attn(self.norm_mha(x), pos)
+        return x + self.gamma_ff * self.feed_forward(self.norm_ff(x.transpose(1, 2)).transpose(1, 2))
+
+
 def sinusoid(position: Tensor, dim: int) -> Tensor:
     """(T,) positions -> (1, T, dim) sinusoidal encoding."""
     freq = torch.exp(torch.arange(0, dim, 2, device=position.device).float() * -(math.log(10000.0) / dim))
@@ -155,11 +171,15 @@ def sinusoid(position: Tensor, dim: int) -> Tensor:
 
 class Encoder(nn.Module):
     def __init__(self, dim: int, heads: int, hidden: int, layers: int, kernel: int, legacy: bool):
+        """`kernel` 0 means no convolution: a plain Transformer instead of a Conformer."""
         super().__init__()
         self.dim, self.legacy = dim, legacy
         self.frontend = Frontend()
         self.embed = nn.Sequential(nn.Linear(512, dim))
-        self.encoders = nn.ModuleList(ConformerLayer(dim, heads, hidden, kernel, legacy) for _ in range(layers))
+        self.encoders = nn.ModuleList(
+            ConformerLayer(dim, heads, hidden, kernel, legacy) if kernel else TransformerLayer(dim, heads, hidden)
+            for _ in range(layers)
+        )
         self.after_norm = _norm(dim)
 
     def forward(self, x: Tensor) -> Tensor:
@@ -316,6 +336,7 @@ def load_vsr(state: dict[str, Tensor], legacy: bool) -> VSR:
     s = rename(state)
     bias = s["encoder.encoders.0.self_attn.pos_bias_u"]
     vocab, dim = s["ctc.ctc_lo.weight"].shape
+    conv = s.get("encoder.encoders.0.conv_module.depthwise_conv.weight")
     model = VSR(
         vocab=vocab,
         dim=dim,
@@ -324,7 +345,7 @@ def load_vsr(state: dict[str, Tensor], legacy: bool) -> VSR:
         layers=_count(s, "encoder.encoders."),
         dec_hidden=s["decoder.decoders.0.feed_forward.w_1.weight"].shape[0],
         dec_layers=_count(s, "decoder.decoders."),
-        kernel=s["encoder.encoders.0.conv_module.depthwise_conv.weight"].shape[-1],
+        kernel=0 if conv is None else conv.shape[-1],
         legacy=legacy,
     )
     _load(model, s)

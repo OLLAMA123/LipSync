@@ -26,8 +26,9 @@ You have seen the clips: a muted crowd shot, a couple arguing courtside, and an 
 
 - **Finds who is talking and when.** Several people, scene cuts, faces that turn away and come back.
 - **Cheap to read.** A sentence costs about 300 image tokens, not 67,000.
-- **Two kinds of reader.** Open-source lip-reading networks draft and vote, word by word. Your model judges, using context they do not have.
-- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [86% of words right at the top, 14% at the bottom](#how-accurate-is-ai-lip-reading).
+- **Two kinds of reader.** Up to four open-source lip-reading networks draft and vote, word by word. Your model judges, using context they do not have.
+- **Asks before it reads.** Quick or thorough? Who is talking, about what, any names? One question at the start, and the names you give are listened for.
+- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [77% of the words were right on lines at 70% and up, 10% on lines under 55%](#how-accurate-is-ai-lip-reading).
 - **Looks finished.** Glowing lip outlines, bubbles that follow heads and dodge faces, words that light up as they are spoken, five themes.
 - **Works everywhere MCP does.** Claude Code, Codex, Claude Desktop, Cursor, Gemini CLI, VS Code, Windsurf.
 
@@ -44,7 +45,7 @@ Install the LipSync AI lip reading MCP server for me: https://github.com/OLLAMA1
 2. Run: uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync"
    On Linux without an NVIDIA GPU, add --torch-backend cpu to save several GB.
 3. Run: lipreading-mcp setup
-   It downloads 2.2 GB of lip-reading networks, once. Let it finish.
+   It downloads 3.4 GB of lip-reading networks, once. Let it finish.
 4. Run: lipreading-mcp doctor
    Fix anything it reports as missing.
 5. Connect the app we are in: lipreading-mcp install claude
@@ -67,7 +68,7 @@ uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSy
 lipreading-mcp setup
 ```
 
-`setup` downloads the lip-reading networks (2.2 GB, once). They use up to 3 GB of memory while reading. Then connect your client:
+`setup` downloads two lip-reading networks (3.4 GB, once). They show up as about 5 GB of memory while reading, 8 GB with all four, but most of that is the weight files, which your system can drop when it needs the space. Two more are optional, for more opinions on hard lines (3 GB): `lipreading-mcp setup --networks 4`, or just say "thorough" when your AI asks. Then connect your client:
 
 | Client | Command |
 | --- | --- |
@@ -133,10 +134,12 @@ Ask your agent, in your own words:
 
 > Lip-read this clip in the neon theme, call them Sam and Alex, and export subtitles too.
 
+It answers with one question, such as "Quick or thorough? And who is talking, about what?" Say what you know: "Thorough. Two coaches after a game, one is called Rick." To skip the question, put that in your request.
+
 No agent? With the networks installed, one command does it all:
 
 ```bash
-lipreading-mcp run clip.mp4 --theme neon --also srt
+lipreading-mcp run clip.mp4 --expect Rick overtime --theme neon --also srt
 ```
 
 ## Demos
@@ -153,7 +156,7 @@ lipreading-mcp run clip.mp4 --theme neon --also srt
 | ...you have your robotics, and I just want to be awesome in space. | Robotics and I just want to be awesome especially | 71% |
 | Look, Celia. | Garcia | 42%, left out |
 
-Watch: [**highlights**](demo/hero.mp4) · [**two people, wide shot**](demo/bridge.mp4), with a miss in it · [**close-up in neon**](demo/close.mp4). We picked the scenes, not the words. [All the numbers are below](#how-accurate-is-ai-lip-reading).
+Read by version 0.1, with its two networks. Watch: [**highlights**](demo/hero.mp4) · [**two people, wide shot**](demo/bridge.mp4), with a miss in it · [**close-up in neon**](demo/close.mp4). We picked the scenes, not the words. [All the numbers are below](#how-accurate-is-ai-lip-reading).
 
 **Five themes:**
 
@@ -167,9 +170,9 @@ Also in [comic with three people](demo/trio.mp4) and [glass with a name tag](dem
 
 ```mermaid
 flowchart LR
-    V[Video or link] --> T[Track faces<br/>and lips]
+    Q[One question:<br/>how thorough,<br/>what do you know?] --> V[Video or link] --> T[Track faces<br/>and lips]
     T --> S[Find who<br/>speaks when]
-    S --> N[Local networks<br/>draft and vote]
+    S --> N[2 to 4 local networks<br/>draft and vote]
     S --> L[Lip strips]
     N --> M((Your AI model<br/>reads and judges))
     L --> M
@@ -194,7 +197,7 @@ The networks drafted this line as "we have to follow our passion", at 98% agreem
 | Those 25 frames as full 1080p images | 67,275 |
 | **The same 25 frames as a lip strip** | **300** |
 | A labelled frame of the scene | 336 to 448 |
-| Tool definitions and instructions, once | about 1,400 (text) |
+| Tool definitions and instructions, once | about 1,700 (text) |
 
 Sheets are cut to whole 28 px patches, and near-identical frames are skipped.
 
@@ -202,7 +205,7 @@ Sheets are cut to whole 28 px patches, and near-identical frames are skipped.
 
 | Tool | What it does |
 | --- | --- |
-| `lipread` | Tracks everyone, finds the speaking turns, drafts the words. Takes a file or a link. |
+| `lipread` | Has your model ask you first, then tracks everyone, finds the speaking turns and drafts the words with 1 to 4 networks. Takes a file or a link. |
 | `look` | Lip strips for any turn or time range, at three detail levels. |
 | `score` | Ranks the model's guesses, next to the networks' own draft, by how well they explain the lips. |
 | `render` | The finished `.mp4`, `.mov` or `.gif`, a still preview, and `.srt`, `.vtt`, `.json` or `.txt`. |
@@ -213,16 +216,16 @@ Slow work does not hit client timeouts: a call returns within 45 seconds and pic
 
 Good on clear speech, poor on hard shots, and this tool tells you which one you are looking at.
 
-We ran the two networks on the first seven minutes of *Tears of Steel* without sound and compared them with the film's subtitles: 38 speaking turns, 203 words, with fast cuts, turned heads and mouths as small as 17 px. They got **42% of the words** right overall. What matters more is that the agreement score knew which ones:
+We ran the two quick networks on the first seven minutes of *Tears of Steel* without sound and compared them with the film's subtitles: 38 speaking turns, 203 words, with fast cuts, turned heads and mouths as small as 17 px. They got **46% of the words** right overall. What matters more is that the agreement score knew which ones:
 
 | Agreement | Words read | Right |
 | --- | ---: | ---: |
-| **85% and up** | 44 | **86%** |
-| 70 to 85% | 29 | 59% |
-| 55 to 70% | 49 | 53% |
-| under 55% | 28 | 14% |
+| **85% and up** | 46 | **76%** |
+| **70 to 85%** | 47 | **79%** |
+| 55 to 70% | 35 | 51% |
+| under 55% | 29 | 10% |
 
-So you can mostly trust the high-agreement lines, the lowest are left out of automatic output, and your AI model spends its effort on the middle. This is the networks alone. In a first small test with a model on top, Claude Sonnet 5.6 did [not beat them](docs/accuracy.md#with-an-ai-model-on-top), so treat its rewrites as guesses too.
+So you can mostly trust lines at 70% and up, the lowest are left out of automatic output, and your AI model spends its effort on the middle. All four networks together got 45%, so [they add choices for your AI rather than more right words](docs/accuracy.md#two-networks-or-four). This is the networks alone. In a first small test with a model on top, Claude Sonnet 5.6 did [not beat them](docs/accuracy.md#with-an-ai-model-on-top), so treat its rewrites as guesses too.
 
 **[See all 38 lines, misses included](docs/accuracy.md)**, or run the same test on your own footage.
 
@@ -243,7 +246,7 @@ Models cannot do this alone yet. In a [separate blind test](https://x.com/altryn
 
 | Variable | Default | |
 | --- | --- | --- |
-| `LIPREADING_READERS` | all downloaded | `a` uses only the stronger network and reads about twice as fast. `off` disables them. |
+| `LIPREADING_READERS` | you are asked | Fixes the networks, so nobody asks about them: `1` is fastest, `2` quick, `4` thorough, `off` none. |
 | `LIPREADING_CACHE` | `~/.cache/lipreading-mcp` | Models, downloads and finished analysis |
 | `LIPREADING_WAIT` | `45` | Seconds before a long call hands back control |
 
@@ -262,13 +265,19 @@ Yes, that is what it is for. Audio is never used for reading. If the source has 
 Tracking, the networks and rendering run on your machine. The small lip strips and labelled frames go to whichever AI model you are using.
 
 **Do I need a GPU?**
-No. A 20-second clip took about 90 seconds from start to finish on a 4-core CPU, with both networks. CUDA and Apple Silicon are used for the networks if present.
+No. A 20-second clip took about 90 seconds from start to finish on a 4-core CPU with the two quick networks, and about 3 minutes with all four. CUDA and Apple Silicon are used for the networks if present.
+
+**Why does it ask me something first?**
+Many sounds look the same on the lips, so "it is about a basketball game and one of them is called Rick" settles words that the pixels cannot. Put it in your request and nothing is asked.
+
+**Can I add more lip-reading networks?**
+Yes. Two come with `setup`. Say "thorough" or run `lipreading-mcp setup --networks 4` for all four. [What each one adds](docs/accuracy.md#two-networks-or-four) is measured.
 
 **Is it free?**
 Yes, the code is MIT licensed and everything except your AI model runs on your computer. `lipreading-mcp run` works without any AI subscription.
 
 **Which languages?**
-The bundled networks are English only. Your model can still read other languages from the strips, with lower accuracy.
+The networks are English only. Your model can still read other languages from the strips, with lower accuracy.
 
 **Is this a lip-sync or dubbing tool?**
 No, the opposite. Lip-sync tools move a mouth to match audio. This lip reader works out the words from the mouth (visual speech recognition, or VSR) and changes nobody's face.
@@ -282,6 +291,6 @@ A lip-read line is a guess. Do not present it as proof that somebody said someth
 
 ## Credits
 
-[Auto-AVSR](https://github.com/mpc001/auto_avsr) networks (code Apache-2.0; the authors note that the pretrained weights may carry terms from their training data, so check before commercial use) · [MediaPipe](https://github.com/google-ai-edge/mediapipe) face landmarks · [chaplin](https://github.com/amanvirparhar/chaplin) for hosting weights · [silent-read](https://github.com/hoodiefade/silent-read) and [blind-lip-reading](https://github.com/AKCodez/blind-lip-reading) for showing the merge approach works · Inter and Comic Neue fonts. Details in [NOTICE](NOTICE).
+[Auto-AVSR](https://github.com/mpc001/auto_avsr) (code Apache-2.0) and [BRAVEn and RAVEn](https://github.com/ahaliassos/raven) (MIT) networks. Pretrained weights may carry terms from the data they were trained on, so check before commercial use · [MediaPipe](https://github.com/google-ai-edge/mediapipe) face landmarks · [chaplin](https://github.com/amanvirparhar/chaplin) for hosting weights · [silent-read](https://github.com/hoodiefade/silent-read) and [blind-lip-reading](https://github.com/AKCodez/blind-lip-reading) for showing the merge approach works · Inter and Comic Neue fonts. Details in [NOTICE](NOTICE).
 
 Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md). What changed: [CHANGELOG.md](CHANGELOG.md). MIT licensed. If this made you laugh or saved you time, a ⭐ helps other people find it.

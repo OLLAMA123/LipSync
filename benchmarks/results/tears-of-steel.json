@@ -1,57 +1,581 @@
 [
- {"at": 23.0, "said": "You're a jerk, Thom.", "seen": false},
- {"at": 25.0, "said": "Look Celia, we have to follow our passions;", "seen": false},
- {"at": 27.0, "said": "...you have your robotics, and I just want to be awesome in space.", "seen": true, "read": "robotics and i just want to be awesome space", "agreement": 0.692, "mouth_px": 33, "yaw": 2, "turn": [27.67, 30.17], "n": 13, "m": 9, "ok": 9},
- {"at": 30.8, "said": "Why don't you just admit that you're freaked out by my robot hand?", "seen": true, "read": "why don't you just let get it", "agreement": 0.56, "mouth_px": 24, "yaw": -10, "turn": [29.08, 32.62], "n": 13, "m": 7, "ok": 4},
- {"at": 34.5, "said": "I'm not freaked out by- it's...", "seen": false},
- {"at": 37.0, "said": "...alright! Fine!", "seen": false},
- {"at": 38.0, "said": "I'm freaked out! I have nightmares that I'm being chased...", "seen": true, "read": "freaked out", "agreement": 0.76, "mouth_px": 17, "yaw": 29, "turn": [38.67, 40.25], "n": 10, "m": 2, "ok": 2},
- {"at": 41.035, "said": "...by these giant robotic claws of death...", "seen": false},
- {"at": 43.0, "said": "Whatever, Thom. We're done.", "seen": false},
- {"at": 50.0, "said": "Robot's memory synced and locked!", "seen": true, "read": "and", "agreement": 0.89, "mouth_px": 74, "yaw": -1, "turn": [51.12, 52.62], "n": 5, "m": 1, "ok": 1},
- {"at": 61.0, "said": "This is pretty freaky.", "seen": true, "read": "that's what i'm going to do", "agreement": 0.71, "mouth_px": 167, "yaw": -14, "turn": [61.33, 64.42], "n": 4, "m": 6, "ok": 0},
- {"at": 117.0, "said": "Shouldn't you be down there?", "seen": false},
- {"at": 131.0, "said": "I heard you guys talking last night.", "seen": true, "read": "i don't you i saw you last night", "agreement": 0.662, "mouth_px": 56, "yaw": 13, "turn": [131.04, 133.54], "n": 7, "m": 8, "ok": 4},
- {"at": 136.0, "said": "It's not my fault, you know.", "seen": false},
- {"at": 191.0, "said": "Are you ready?", "seen": false},
- {"at": 193.0, "said": "Of course you're ready, you're a rockstar.", "seen": true, "read": "the cross", "agreement": 0.47, "mouth_px": 46, "yaw": 20, "turn": [193.29, 194.29], "n": 7, "m": 2, "ok": 0},
- {"at": 197.0, "said": "How's it looking, Barley?", "seen": true, "read": "i said lord", "agreement": 0.373, "mouth_px": 46, "yaw": 20, "turn": [195.62, 198.5], "n": 4, "m": 3, "ok": 0},
- {"at": 199.0, "said": "We should have about ten minutes...", "seen": true, "read": "we're going to start off about ten minutes", "agreement": 0.647, "mouth_px": 134, "yaw": 19, "turn": [198.5, 201.17], "n": 6, "m": 8, "ok": 3},
- {"at": 201.5, "said": "Well that's perfect.", "seen": true, "read": "well that's perfect", "agreement": 0.997, "mouth_px": 50, "yaw": -20, "turn": [201.17, 203.08], "n": 3, "m": 3, "ok": 3},
- {"at": 203.5, "said": "We're on in one! All systems go! Yeah you, go!", "seen": true, "read": "one some", "agreement": 0.505, "mouth_px": 65, "yaw": -45, "turn": [203.83, 206.67], "n": 10, "m": 2, "ok": 1},
- {"at": 208.0, "said": "Go! Move your asses! Go go go!", "seen": false},
- {"at": 223.0, "said": "That's nice.", "seen": false},
- {"at": 224.5, "said": "Nothing to worry about. Thom.", "seen": true, "read": "worry about some", "agreement": 0.917, "mouth_px": 75, "yaw": -35, "turn": [225.08, 226.54], "n": 5, "m": 3, "ok": 2},
- {"at": 231.0, "said": "There she is.", "seen": true, "read": "i don't know", "agreement": 0.57, "mouth_px": 75, "yaw": -35, "turn": [230.38, 231.38], "n": 3, "m": 3, "ok": 0},
- {"at": 233.5, "said": "Now.", "seen": true, "read": "now", "agreement": 0.99, "mouth_px": 75, "yaw": -35, "turn": [233.33, 234.21], "n": 1, "m": 1, "ok": 1},
- {"at": 235.0, "said": "You love her.", "seen": false},
- {"at": 237.0, "said": "She is your passion!", "seen": false},
- {"at": 240.0, "said": "Be tender to her. Be honest! Eh- be tender.", "seen": true, "read": "well possessed we'll be honest we might", "agreement": 0.544, "mouth_px": 55, "yaw": -44, "turn": [238.67, 246.29], "n": 9, "m": 7, "ok": 2},
- {"at": 245.0, "said": "Remind her what love is.", "seen": true, "read": "what love is", "agreement": 0.873, "mouth_px": 55, "yaw": -44, "turn": [246.58, 247.92], "n": 5, "m": 3, "ok": 3},
- {"at": 292.0, "said": "...and, action!", "seen": true, "read": "and accidentally", "agreement": 0.83, "mouth_px": 57, "yaw": 18, "turn": [290.21, 295.12], "n": 2, "m": 2, "ok": 1},
- {"at": 296.5, "said": "Memory overwrite in progress!", "seen": true, "read": "memory over", "agreement": 0.69, "mouth_px": 68, "yaw": -26, "turn": [296.5, 297.5], "n": 4, "m": 2, "ok": 1},
- {"at": 302.5, "said": "Ohp- Sorry! Sorry.", "seen": true, "read": "sorry", "agreement": 0.24, "mouth_px": 72, "yaw": -43, "turn": [303.04, 307.71], "n": 3, "m": 1, "ok": 1},
- {"at": 316.0, "said": "Look Celia.", "seen": true, "read": "it's a large ceiling", "agreement": 0.448, "mouth_px": 161, "yaw": 43, "turn": [315.42, 316.88], "n": 2, "m": 4, "ok": 0},
- {"at": 318.0, "said": "We have to follow our passions.", "seen": true, "read": "we have to follow our passion", "agreement": 0.975, "mouth_px": 161, "yaw": 43, "turn": [317.92, 319.96], "n": 6, "m": 6, "ok": 5},
- {"at": 321.0, "said": "You have your robotics...", "seen": false},
- {"at": 325.0, "said": "...and I just want to be awesome in space.", "seen": true, "read": "and i just want to be awesome in space", "agreement": 0.948, "mouth_px": 160, "yaw": 42, "turn": [325.33, 327.92], "n": 9, "m": 9, "ok": 9},
- {"at": 339.0, "said": "Okay, they're coming. Two minutes left!", "seen": true, "read": "something that's really exciting", "agreement": 0.39, "mouth_px": 125, "yaw": 19, "turn": [339.25, 341.21], "n": 6, "m": 4, "ok": 0},
- {"at": 345.0, "said": "Vivacissimo!", "seen": false},
- {"at": 347.0, "said": "Why don't you just admit that you're freaked out by my robot hand?", "seen": true, "read": "why don't you just admit that your", "agreement": 0.813, "mouth_px": 120, "yaw": -40, "turn": [346.88, 348.42], "n": 13, "m": 7, "ok": 6},
- {"at": 356.0, "said": "Listen Celia, I was young...", "seen": true, "read": "it's silly i was young", "agreement": 0.872, "mouth_px": 91, "yaw": 30, "turn": [357.0, 358.96], "n": 5, "m": 5, "ok": 3},
- {"at": 359.5, "said": "...and a dick. But that's no reason to destroy the world.", "seen": true, "read": "and dick but that's no reason to", "agreement": 0.743, "mouth_px": 91, "yaw": 30, "turn": [359.5, 362.12], "n": 11, "m": 7, "ok": 7},
- {"at": 365.0, "said": "Why does he do this?", "seen": true, "read": "we need to know this", "agreement": 0.73, "mouth_px": 71, "yaw": -29, "turn": [364.54, 365.75], "n": 5, "m": 5, "ok": 1},
- {"at": 366.5, "said": "We already tried that one!", "seen": true, "read": "i don't know", "agreement": 0.687, "mouth_px": 71, "yaw": -29, "turn": [366.79, 367.29], "n": 5, "m": 3, "ok": 0},
- {"at": 371.5, "said": "Abort! Cut!", "seen": true, "read": "yes", "agreement": 0.3, "mouth_px": 70, "yaw": 32, "turn": [371.62, 373.88], "n": 2, "m": 1, "ok": 0},
- {"at": 374.035, "said": "Whoaaa!", "seen": true, "read": "okay", "agreement": 0.32, "mouth_px": 158, "yaw": 0, "turn": [373.88, 376.0], "n": 1, "m": 1, "ok": 0},
- {"at": 379.0, "said": "Whoaaa!", "seen": false},
- {"at": 381.0, "said": "Nooooo!", "seen": true, "read": "no", "agreement": 0.67, "mouth_px": 169, "yaw": -11, "turn": [380.08, 383.12], "n": 1, "m": 1, "ok": 0},
- {"at": 383.0, "said": "You broke my heart.", "seen": true, "read": "you broke my heart", "agreement": 1.0, "mouth_px": 164, "yaw": -46, "turn": [383.12, 385.21], "n": 4, "m": 4, "ok": 4},
- {"at": 386.0, "said": "I know.", "seen": true, "read": "i don't know", "agreement": 0.583, "mouth_px": 163, "yaw": 53, "turn": [385.75, 386.75], "n": 2, "m": 3, "ok": 2},
- {"at": 387.0, "said": "You forgot me on earth.", "seen": true, "read": "you forgot me on earth", "agreement": 0.872, "mouth_px": 131, "yaw": -49, "turn": [386.96, 388.96], "n": 5, "m": 5, "ok": 5},
- {"at": 389.035, "said": "I know.", "seen": true, "read": "all right", "agreement": 0.525, "mouth_px": 140, "yaw": 24, "turn": [388.96, 389.83], "n": 2, "m": 2, "ok": 0},
- {"at": 390.5, "said": "I should just crush you.", "seen": true, "read": "i took just congratulate you", "agreement": 0.63, "mouth_px": 161, "yaw": -48, "turn": [390.17, 392.38], "n": 5, "m": 5, "ok": 3},
- {"at": 396.0, "said": "I'm-", "seen": false},
- {"at": 407.0, "said": "I'm sorry.", "seen": true, "read": "i'm sorry i'm sorry", "agreement": 0.86, "mouth_px": 62, "yaw": 24, "turn": [404.04, 409.08], "n": 2, "m": 4, "ok": 2},
- {"at": 410.0, "said": "Good ad-lib.", "seen": true, "read": "so", "agreement": 0.24, "mouth_px": 122, "yaw": 30, "turn": [409.08, 410.5], "n": 3, "m": 1, "ok": 0}
+ {
+  "at": 23.0,
+  "said": "You're a jerk, Thom.",
+  "seen": false
+ },
+ {
+  "at": 25.0,
+  "said": "Look Celia, we have to follow our passions;",
+  "seen": false
+ },
+ {
+  "at": 27.0,
+  "said": "...you have your robotics, and I just want to be awesome in space.",
+  "seen": true,
+  "read": "bodies and i just want to be awesome as patients",
+  "agreement": 0.842,
+  "mouth_px": 33,
+  "yaw": 2,
+  "turn": [
+   27.67,
+   30.17
+  ]
+ },
+ {
+  "at": 30.8,
+  "said": "Why don't you just admit that you're freaked out by my robot hand?",
+  "seen": true,
+  "read": "why don't you just accept my letter",
+  "agreement": 0.66,
+  "mouth_px": 24,
+  "yaw": -10,
+  "turn": [
+   29.08,
+   32.62
+  ]
+ },
+ {
+  "at": 34.5,
+  "said": "I'm not freaked out by- it's...",
+  "seen": false
+ },
+ {
+  "at": 37.0,
+  "said": "...alright! Fine!",
+  "seen": false
+ },
+ {
+  "at": 38.0,
+  "said": "I'm freaked out! I have nightmares that I'm being chased...",
+  "seen": true,
+  "read": "freaked out i'm having nightmares",
+  "agreement": 0.662,
+  "mouth_px": 17,
+  "yaw": 29,
+  "turn": [
+   38.67,
+   40.25
+  ]
+ },
+ {
+  "at": 41.035,
+  "said": "...by these giant robotic claws of death...",
+  "seen": false
+ },
+ {
+  "at": 43.0,
+  "said": "Whatever, Thom. We're done.",
+  "seen": false
+ },
+ {
+  "at": 50.0,
+  "said": "Robot's memory synced and locked!",
+  "seen": true,
+  "read": "and",
+  "agreement": 0.99,
+  "mouth_px": 74,
+  "yaw": -1,
+  "turn": [
+   51.12,
+   52.62
+  ]
+ },
+ {
+  "at": 61.0,
+  "said": "This is pretty freaky.",
+  "seen": true,
+  "read": "that's what i'm going to about",
+  "agreement": 0.535,
+  "mouth_px": 167,
+  "yaw": -14,
+  "turn": [
+   61.33,
+   64.42
+  ]
+ },
+ {
+  "at": 117.0,
+  "said": "Shouldn't you be down there?",
+  "seen": false
+ },
+ {
+  "at": 131.0,
+  "said": "I heard you guys talking last night.",
+  "seen": true,
+  "read": "i heard you guys talking last night",
+  "agreement": 0.747,
+  "mouth_px": 56,
+  "yaw": 13,
+  "turn": [
+   131.04,
+   133.54
+  ]
+ },
+ {
+  "at": 136.0,
+  "said": "It's not my fault, you know.",
+  "seen": false
+ },
+ {
+  "at": 191.0,
+  "said": "Are you ready?",
+  "seen": false
+ },
+ {
+  "at": 193.0,
+  "said": "Of course you're ready, you're a rockstar.",
+  "seen": true,
+  "read": "don't cross the",
+  "agreement": 0.477,
+  "mouth_px": 46,
+  "yaw": 20,
+  "turn": [
+   193.29,
+   194.29
+  ]
+ },
+ {
+  "at": 197.0,
+  "said": "How's it looking, Barley?",
+  "seen": true,
+  "read": "i said barney",
+  "agreement": 0.593,
+  "mouth_px": 46,
+  "yaw": 20,
+  "turn": [
+   195.62,
+   198.5
+  ]
+ },
+ {
+  "at": 199.0,
+  "said": "We should have about ten minutes...",
+  "seen": true,
+  "read": "we're going to start after about ten minutes",
+  "agreement": 0.902,
+  "mouth_px": 134,
+  "yaw": 19,
+  "turn": [
+   198.5,
+   201.17
+  ]
+ },
+ {
+  "at": 201.5,
+  "said": "Well that's perfect.",
+  "seen": true,
+  "read": "well that's perfect",
+  "agreement": 0.98,
+  "mouth_px": 50,
+  "yaw": -20,
+  "turn": [
+   201.17,
+   203.08
+  ]
+ },
+ {
+  "at": 203.5,
+  "said": "We're on in one! All systems go! Yeah you, go!",
+  "seen": true,
+  "read": "one systems",
+  "agreement": 0.635,
+  "mouth_px": 65,
+  "yaw": -45,
+  "turn": [
+   203.83,
+   206.67
+  ]
+ },
+ {
+  "at": 208.0,
+  "said": "Go! Move your asses! Go go go!",
+  "seen": false
+ },
+ {
+  "at": 223.0,
+  "said": "That's nice.",
+  "seen": false
+ },
+ {
+  "at": 224.5,
+  "said": "Nothing to worry about. Thom.",
+  "seen": true,
+  "read": "worry about some",
+  "agreement": 0.947,
+  "mouth_px": 75,
+  "yaw": -35,
+  "turn": [
+   225.08,
+   226.54
+  ]
+ },
+ {
+  "at": 231.0,
+  "said": "There she is.",
+  "seen": true,
+  "read": "i know",
+  "agreement": 0.415,
+  "mouth_px": 75,
+  "yaw": -35,
+  "turn": [
+   230.38,
+   231.38
+  ]
+ },
+ {
+  "at": 233.5,
+  "said": "Now.",
+  "seen": true,
+  "read": "now",
+  "agreement": 0.92,
+  "mouth_px": 75,
+  "yaw": -35,
+  "turn": [
+   233.33,
+   234.21
+  ]
+ },
+ {
+  "at": 235.0,
+  "said": "You love her.",
+  "seen": false
+ },
+ {
+  "at": 237.0,
+  "said": "She is your passion!",
+  "seen": false
+ },
+ {
+  "at": 240.0,
+  "said": "Be tender to her. Be honest! Eh- be tender.",
+  "seen": true,
+  "read": "well be tender to be honest be tender we might",
+  "agreement": 0.672,
+  "mouth_px": 55,
+  "yaw": -44,
+  "turn": [
+   238.67,
+   246.29
+  ]
+ },
+ {
+  "at": 245.0,
+  "said": "Remind her what love is.",
+  "seen": true,
+  "read": "what love is",
+  "agreement": 0.853,
+  "mouth_px": 55,
+  "yaw": -44,
+  "turn": [
+   246.58,
+   247.92
+  ]
+ },
+ {
+  "at": 292.0,
+  "said": "...and, action!",
+  "seen": true,
+  "read": "and accidentally",
+  "agreement": 0.72,
+  "mouth_px": 57,
+  "yaw": 18,
+  "turn": [
+   290.21,
+   295.12
+  ]
+ },
+ {
+  "at": 296.5,
+  "said": "Memory overwrite in progress!",
+  "seen": true,
+  "read": "memory of",
+  "agreement": 0.775,
+  "mouth_px": 68,
+  "yaw": -26,
+  "turn": [
+   296.5,
+   297.5
+  ]
+ },
+ {
+  "at": 302.5,
+  "said": "Ohp- Sorry! Sorry.",
+  "seen": true,
+  "read": "sorry sorry",
+  "agreement": 0.315,
+  "mouth_px": 72,
+  "yaw": -43,
+  "turn": [
+   303.04,
+   307.71
+  ]
+ },
+ {
+  "at": 316.0,
+  "said": "Look Celia.",
+  "seen": true,
+  "read": "large ceiling",
+  "agreement": 0.5,
+  "mouth_px": 161,
+  "yaw": 43,
+  "turn": [
+   315.42,
+   316.88
+  ]
+ },
+ {
+  "at": 318.0,
+  "said": "We have to follow our passions.",
+  "seen": true,
+  "read": "we have to follow our passion",
+  "agreement": 0.982,
+  "mouth_px": 161,
+  "yaw": 43,
+  "turn": [
+   317.92,
+   319.96
+  ]
+ },
+ {
+  "at": 321.0,
+  "said": "You have your robotics...",
+  "seen": false
+ },
+ {
+  "at": 325.0,
+  "said": "...and I just want to be awesome in space.",
+  "seen": true,
+  "read": "i just want to be awesome in space",
+  "agreement": 0.996,
+  "mouth_px": 160,
+  "yaw": 42,
+  "turn": [
+   325.33,
+   327.92
+  ]
+ },
+ {
+  "at": 339.0,
+  "said": "Okay, they're coming. Two minutes left!",
+  "seen": true,
+  "read": "something what need to exciting",
+  "agreement": 0.372,
+  "mouth_px": 125,
+  "yaw": 19,
+  "turn": [
+   339.25,
+   341.21
+  ]
+ },
+ {
+  "at": 345.0,
+  "said": "Vivacissimo!",
+  "seen": false
+ },
+ {
+  "at": 347.0,
+  "said": "Why don't you just admit that you're freaked out by my robot hand?",
+  "seen": true,
+  "read": "why don't you just admit that your",
+  "agreement": 0.799,
+  "mouth_px": 120,
+  "yaw": -40,
+  "turn": [
+   346.88,
+   348.42
+  ]
+ },
+ {
+  "at": 356.0,
+  "said": "Listen Celia, I was young...",
+  "seen": true,
+  "read": "it's silly i was young",
+  "agreement": 0.962,
+  "mouth_px": 91,
+  "yaw": 30,
+  "turn": [
+   357.0,
+   358.96
+  ]
+ },
+ {
+  "at": 359.5,
+  "said": "...and a dick. But that's no reason to destroy the world.",
+  "seen": true,
+  "read": "and did but that's no reason to destroy",
+  "agreement": 0.74,
+  "mouth_px": 91,
+  "yaw": 30,
+  "turn": [
+   359.5,
+   362.12
+  ]
+ },
+ {
+  "at": 365.0,
+  "said": "Why does he do this?",
+  "seen": true,
+  "read": "we did you know this",
+  "agreement": 0.636,
+  "mouth_px": 71,
+  "yaw": -29,
+  "turn": [
+   364.54,
+   365.75
+  ]
+ },
+ {
+  "at": 366.5,
+  "said": "We already tried that one!",
+  "seen": true,
+  "read": "i don't know",
+  "agreement": 0.61,
+  "mouth_px": 71,
+  "yaw": -29,
+  "turn": [
+   366.79,
+   367.29
+  ]
+ },
+ {
+  "at": 371.5,
+  "said": "Abort! Cut!",
+  "seen": true,
+  "read": "jazzy",
+  "agreement": 0.18,
+  "mouth_px": 70,
+  "yaw": 32,
+  "turn": [
+   371.62,
+   373.88
+  ]
+ },
+ {
+  "at": 374.035,
+  "said": "Whoaaa!",
+  "seen": true,
+  "read": "a",
+  "agreement": 0.53,
+  "mouth_px": 158,
+  "yaw": 0,
+  "turn": [
+   373.88,
+   376.0
+  ]
+ },
+ {
+  "at": 379.0,
+  "said": "Whoaaa!",
+  "seen": false
+ },
+ {
+  "at": 381.0,
+  "said": "Nooooo!",
+  "seen": true,
+  "read": "no no",
+  "agreement": 0.51,
+  "mouth_px": 169,
+  "yaw": -11,
+  "turn": [
+   380.08,
+   383.12
+  ]
+ },
+ {
+  "at": 383.0,
+  "said": "You broke my heart.",
+  "seen": true,
+  "read": "you broke my heart",
+  "agreement": 1.0,
+  "mouth_px": 164,
+  "yaw": -46,
+  "turn": [
+   383.12,
+   385.21
+  ]
+ },
+ {
+  "at": 386.0,
+  "said": "I know.",
+  "seen": true,
+  "read": "i'm don't know",
+  "agreement": 0.413,
+  "mouth_px": 163,
+  "yaw": 53,
+  "turn": [
+   385.75,
+   386.75
+  ]
+ },
+ {
+  "at": 387.0,
+  "said": "You forgot me on earth.",
+  "seen": true,
+  "read": "you forgot me on earth",
+  "agreement": 0.792,
+  "mouth_px": 131,
+  "yaw": -49,
+  "turn": [
+   386.96,
+   388.96
+  ]
+ },
+ {
+  "at": 389.035,
+  "said": "I know.",
+  "seen": true,
+  "read": "right",
+  "agreement": 0.45,
+  "mouth_px": 140,
+  "yaw": 24,
+  "turn": [
+   388.96,
+   389.83
+  ]
+ },
+ {
+  "at": 390.5,
+  "said": "I should just crush you.",
+  "seen": true,
+  "read": "i don't just to congratulate you",
+  "agreement": 0.732,
+  "mouth_px": 161,
+  "yaw": -48,
+  "turn": [
+   390.17,
+   392.38
+  ]
+ },
+ {
+  "at": 396.0,
+  "said": "I'm-",
+  "seen": false
+ },
+ {
+  "at": 407.0,
+  "said": "I'm sorry.",
+  "seen": true,
+  "read": "i'm sorry i'm sorry",
+  "agreement": 0.927,
+  "mouth_px": 62,
+  "yaw": 24,
+  "turn": [
+   404.04,
+   409.08
+  ]
+ },
+ {
+  "at": 410.0,
+  "said": "Good ad-lib.",
+  "seen": true,
+  "read": "thank",
+  "agreement": 0.19,
+  "mouth_px": 122,
+  "yaw": 30,
+  "turn": [
+   409.08,
+   410.5
+  ]
+ }
 ]

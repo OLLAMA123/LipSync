@@ -52,20 +52,79 @@ class _CTCPrefix:
         self.s = self._psi[beam, slot]
 
 
+Place = tuple[int, frozenset[int]]  # node in the tree of expected words, and the words already rewarded
+
+
+class Expected:
+    """Names and words the user expects. Each gives a reading `boost` once, spread over its pieces while it is being
+    spelled and taken back if it turns out to be another word. `starts` are the pieces that begin a new word, and the
+    end of the sentence. Rewarding every repeat instead makes the search write the same name ten times."""
+
+    start: Place = (0, frozenset())
+
+    def __init__(self, words: list[list[int]], boost: float, starts: list[int]):
+        self.next: list[dict[int, int]] = [{}]
+        self.gain, self.ends = [0.0], [False]
+        self.starts, self.is_start = torch.tensor(starts), set(starts)
+        for word in words:
+            at = 0
+            for n, piece in enumerate(word, 1):
+                if piece not in self.next[at]:
+                    self.next[at][piece] = len(self.next)
+                    self.next.append({})
+                    self.gain.append(0.0)
+                    self.ends.append(False)
+                at = self.next[at][piece]
+                self.gain[at] = max(self.gain[at], boost * n / len(word))
+            self.ends[at] = at > 0
+
+    def step(self, place: Place, piece: int) -> tuple[Place, float]:
+        at, had = place
+        if piece in self.next[at]:
+            to = self.next[at][piece]
+            return (to, had), self.gain[to] - self.gain[at]
+        to, lost = self.next[0].get(piece, 0), self.gain[at]
+        if self.ends[at] and at not in had and piece in self.is_start:
+            had, lost = had | {at}, 0.0
+        return (to, had), self.gain[to] - lost
+
+    def total(self, ids: list[int], eos: int) -> float:
+        place, sum_ = self.start, 0.0
+        for piece in [*ids, eos]:
+            place, gain = self.step(place, piece)
+            sum_ += gain
+        return sum_
+
+    def gains(self, places: list[Place], like: Tensor) -> Tensor:
+        """(beam, V) change in score for every possible next piece."""
+        out = torch.zeros_like(like)
+        for b, (at, had) in enumerate(places):
+            if at:
+                out[b] -= self.gain[at]
+                if self.ends[at] and at not in had:
+                    out[b, self.starts.to(like.device)] = 0.0
+            for piece in {*self.next[0], *self.next[at]}:
+                out[b, piece] = self.step((at, had), piece)[1]
+        return out
+
+
 @torch.inference_mode()
 def beam_search(
     model: VSR, lm: LanguageModel | None, enc: Tensor, logp: Tensor, beam: int = 40, ctc: float = 0.1,
-    lm_weight: float = 0.3, nbest: int = 5,
+    lm_weight: float = 0.3, nbest: int = 5, expected: Expected | None = None,
 ) -> list[Hyp]:  # fmt: skip
     """`enc` is (1, T, D), `logp` is (T, V). Same scoring as the reference decoder, with KV caching."""
     device, V = enc.device, logp.shape[-1]
-    eos, limit = V - 1, len(logp)
+    # Nobody says more than 10 word pieces a second. Without the cap, a long turn with little speech in it can take a
+    # minute, spent on spelling out the same syllable over and over.
+    eos, limit = V - 1, min(len(logp), int(len(logp) * 10 / 25) + 8)
     memory = model.decoder.memory(enc)
     prefix = _CTCPrefix(logp, eos)
     seq = torch.full((1, 1), eos, device=device)
     score = torch.zeros(1, device=device)
     dec_past = lm_past = None
     done: list[Hyp] = []
+    places = [Expected.start]
     for i in range(limit):
         att, dec_past = model.decoder(seq[:, -1:], memory, dec_past)
         att = att[:, -1].float()
@@ -73,6 +132,9 @@ def beam_search(
         if lm is not None:
             lp, lm_past = lm(seq[:, -1:], lm_past)
             full = full + lm_weight * lp[:, -1].float()
+        if expected:
+            gains = expected.gains(places, full)
+            full, att = full + gains, att + gains
         ids = att.topk(min(int(beam * 1.5), V)).indices
         gain, end = prefix.step(seq[:, -1], i, ids)
         cand = full.gather(1, ids) + ctc * gain + score[:, None]
@@ -96,6 +158,8 @@ def beam_search(
             break
         b, k = picks // ids.shape[1], picks % ids.shape[1]
         prefix.select(b, k)
+        if expected:
+            places = [expected.step(places[x], y)[0] for x, y in zip(b.tolist(), ids[b, k].tolist(), strict=True)]
         seq = torch.cat([seq[b], ids[b, k][:, None]], 1)
         score = values
         dec_past = [(x[b], y[b]) for x, y in dec_past]

@@ -15,8 +15,9 @@
 
 ## Get more words right
 
-- **Say what you know.** "This is the bench of a basketball game, he is talking to his coach" helps the model choose between look-alikes.
-- **Give it names.** The networks rarely know names, so the model has to supply them.
+- **Answer the question at the start.** Before reading, your AI asks how thorough to be and what you know. "This is the bench of a basketball game, he is talking to his coach" helps it choose between look-alikes.
+- **Give it names and unusual words.** The networks rarely get those by themselves. Words you name are listened for: a reading that contains one gets a small head start, which is not enough to put it where the lips say something else.
+- **Say "thorough" if a line matters.** All four networks read instead of two, which gives your AI more sentences to choose from. It does not find more words by itself ([measured](accuracy.md#two-networks-or-four)). You can start quick and say "add the other networks" later: only the new ones have to read.
 - **Ask for the alternatives.** "What else could B4 be?" makes the model write and score more guesses.
 - **Zoom in on time.** "Look at A from 3.2 to 4.1 in high detail" costs little and often settles one word.
 - **Trim to the part that matters.** Give a start time and a length instead of a whole match.
@@ -32,12 +33,13 @@
 | `MediaPipe needs the system GL libraries` | Linux without a desktop. | `sudo apt-get install -y libegl1 libgles2` |
 | `The site wants a signed-in visitor` | YouTube and others often refuse cloud servers and VPNs. | Download the video yourself and give the file. |
 | `Could not download that link` | The site changed, or the video is gone. | `uv tool upgrade lipreading-mcp`, or give the file. |
-| `the host returned a web page instead of the weights` | The second network's host is busy. | Try later. The first network works without it. |
+| `the host has reached its download limit for today` | Three of the networks live on Google Drive, which limits downloads per day. | Try again tomorrow. The others work without it. |
 | The app says the server did not start | It cannot find the command. | `lipreading-mcp install` prints the full path to use. |
 | The wrong person has the bubble | Letters change after a cut. | "C is A again" is enough. |
 | A sentence for somebody whose mouth is hidden | A hand, cup or microphone covers it, and the lips are guessed. | "Leave out F3, their mouth is covered." |
-| The app says the server stopped | Not enough memory. It uses up to 3 GB while reading. | Close other programs, or set `LIPREADING_READERS=a` to use one network. |
-| It is slow | Two networks on a CPU. | Set `LIPREADING_READERS=a` to use one, or a GPU. |
+| The app says the server stopped | Probably not enough memory. Two networks take about 5 GB while reading, all four 8 GB, though most of that can be dropped by the system. | Close other programs, use the quick choice, or set `LIPREADING_READERS=1` to use one network. |
+| It is slow | Several networks on a CPU. | Say "quick", set `LIPREADING_READERS=1` to use one, or use a GPU. |
+| It keeps asking quick or thorough | You are asked once per video. | Set `LIPREADING_READERS` to `2` or `4` in the app's config. |
 
 `lipreading-mcp doctor` checks ffmpeg, face tracking and the networks in one go. If that does not help, [open an issue](https://github.com/OLLAMA123/LipSync/issues/new/choose) and paste its output.
 

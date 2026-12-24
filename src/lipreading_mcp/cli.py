@@ -26,13 +26,21 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("install", help="add this server to an AI client")
     c.add_argument("client", nargs="?", choices=CLIENTS, help="leave out to print the config for any client")
     c = sub.add_parser("setup", help="download the models now instead of on first use")
-    c.add_argument("--readers", default="a,b", help="which lip-reading networks: a, or a,b for two that vote (default)")
+    c.add_argument(
+        "--networks",
+        type=int,
+        choices=(1, 2, 3, 4),
+        default=2,
+        help="how many lip-reading networks: 2 (default), 4 for all",
+    )
     sub.add_parser("doctor", help="check that everything works")
     c = sub.add_parser("run", help="lip-read one video without an AI client")
     c.add_argument("video", help="file or link")
     c.add_argument("-o", "--out")
     c.add_argument("--start", type=float, default=0)
     c.add_argument("--duration", type=float, default=0)
+    c.add_argument("--networks", type=int, choices=(1, 2, 3, 4), help="how many vote (default: all downloaded)")
+    c.add_argument("--expect", nargs="*", help="names and unusual words that may come up")
     c.add_argument("--theme", default="clean", choices=("clean", "glass", "neon", "comic", "caption"))
     c.add_argument("--text", type=json.loads, help='your own words per turn, e.g. \'{"A1": "hello there"}\'')
     c.add_argument("--names", type=json.loads, help='\'{"A": "Sam"}\'')
@@ -126,32 +134,36 @@ def _install(a: argparse.Namespace) -> int:
 def _setup(a: argparse.Namespace) -> int:
     from .faces import model_path
     from .media import MediaError
-    from .readers import autoavsr
+    from .readers import panel
 
     for name in ("detector", "landmarker"):
         print(f"face model: {model_path(name)}")
-    if not autoavsr.installed():
+    if not panel.installed():
         print(
             "Lip-reading networks are not installed, so your AI model reads on its own.\nAdd them with the [reader] extra (see README)."
         )
         return 0
-    want = [n for n in ("a", "b") if n in a.readers.lower()]
-    for name in ["lm", *want]:
+    for net in panel.first(a.networks):
         try:
-            autoavsr.fetch(name, lambda s: print(f"\r{s}   ", end="", file=sys.stderr, flush=True))
+            for name in panel.parts([net]):
+                panel.fetch(name, lambda s: print(f"\r{s}   ", end="", file=sys.stderr, flush=True))
         except MediaError as e:
-            if name != "b":
+            if net == "a":
                 raise
-            print(f"\nskipped the second network, the first one works without it: {e}", file=sys.stderr)
+            print(f"\nskipped, the others work without it: {e}", file=sys.stderr)
             continue
-        print(f"\r{autoavsr.CHECKPOINTS[name][0]}: ready" + " " * 40)
+        print(f"\r{panel.NETWORKS[net].label}: ready" + " " * 40)
+    if a.networks < len(panel.NETWORKS):
+        size = panel.megabytes(len(panel.NETWORKS)) / 1000
+        if size:
+            print(f"For more opinions on hard lines, add the rest ({size:.1f} GB): lipreading-mcp setup --networks 4")
     return 0
 
 
 def _doctor(_: argparse.Namespace) -> int:
     from .faces import FaceEngine
     from .media import MediaError, cache_dir, ffmpeg
-    from .readers import autoavsr
+    from .readers import panel
 
     ok = True
     print(f"lipreading-mcp {__version__}, Python {platform.python_version()}, {platform.system()} {platform.machine()}")
@@ -163,17 +175,19 @@ def _doctor(_: argparse.Namespace) -> int:
     except (MediaError, OSError) as e:
         ok = False
         print(f"face model  FAILED: {e}")
-    if not autoavsr.installed():
+    if not panel.installed():
         print("reader      not installed (optional; the AI model reads the strips itself)")
     else:
-        for n in ("a", "b", "lm"):
-            print(f"reader      {autoavsr.CHECKPOINTS[n][0]}: {'ready' if autoavsr.ready(n) else 'not downloaded'}")
+        for n, net in panel.NETWORKS.items():
+            here = all(map(panel.ready, panel.parts([n])))
+            print(f"network     {net.label}: {'ready' if here else 'not downloaded'}")
     return 0 if ok else 1
 
 
 def _video(a: argparse.Namespace) -> int:
     from . import jobs
     from .media import resolve
+    from .readers import panel
 
     def wait(t: jobs.Task) -> None:
         while not t.finished.wait(0.5):
@@ -185,16 +199,25 @@ def _video(a: argparse.Namespace) -> int:
     job, t = jobs.open_job(resolve(a.video), a.video, a.start, a.duration)
     if t:
         wait(t)
+    if t := job.read(panel.first(a.networks) if a.networks else panel.enabled(), a.expect):
+        wait(t)
+    if job.note:
+        print(job.note, file=sys.stderr)
     for turn in job.turns:
         print(
             f"{turn.id} {turn.start:.2f}-{turn.end:.2f} {(a.text or {}).get(turn.id) or jobs.draft_text(turn) or '(not read)'}"
         )
     if not a.text and not any(turn.draft for turn in job.turns):
-        print(
-            "error: nothing was read. Install the lip-reading networks (the [reader] extra, then `lipreading-mcp setup`), "
-            "pass --text, or let an AI client read the lips.",
-            file=sys.stderr,
-        )
+        if not job.turns:
+            why = "nobody is seen talking in this clip. Faces that are small, turned away or cut off do not count."
+        elif panel.installed():
+            why = "the networks could not read a word here. Pass --text, or let an AI client read the lips."
+        else:
+            why = (
+                "nothing was read. Install the lip-reading networks (the [reader] extra, then `lipreading-mcp setup`), "
+                "pass --text, or let an AI client read the lips."
+            )
+        print(f"error: {why}", file=sys.stderr)
         return 1
     t = jobs.render(job, a.text, a.out, theme=a.theme, names=a.names, label=not a.no_label, also=a.also)
     wait(t)

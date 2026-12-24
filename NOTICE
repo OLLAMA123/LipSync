@@ -8,6 +8,10 @@ This package includes or adapts work by others:
   (https://github.com/espnet/espnet, Apache License 2.0).
 - assets/unigram5000.model and assets/unigram5000_units.txt come from Auto-AVSR,
   Apache License 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+- The Transformer encoder in readers/net.py follows RAVEn and BRAVEn, and assets/unigram1000.txt
+  is made from their list of word pieces and tokenised test list
+  (https://github.com/ahaliassos/raven, MIT License, Copyright (c) 2023 ahaliassos). The MIT
+  License text in LICENSE applies to them as well, with that copyright notice.
 - assets/fonts: Inter (https://github.com/rsms/inter) and Comic Neue
   (https://github.com/crozynski/comicneue), SIL Open Font License 1.1. The licence texts
   are next to the fonts.
@@ -15,9 +19,13 @@ This package includes or adapts work by others:
 Downloaded at run time, not included here:
 
 - MediaPipe face models (Google, Apache License 2.0).
-- Auto-AVSR model weights, only with the optional [reader] extra. Their authors note that
-  pretrained weights may carry terms derived from the data they were trained on. Check
-  those terms before commercial use.
+- Auto-AVSR model weights, only with the optional [reader] extra.
+- BRAVEn and RAVEn model weights and their language model, only if the user asks for four
+  networks.
+
+The Auto-AVSR authors note that pretrained weights may carry terms derived from the data they
+were trained on. All four networks were trained on LRS3 and VoxCeleb2, which are released for
+research. Check those terms before commercial use.
 
 Demo footage in demo/
   Tears of Steel, (CC) Blender Foundation | mango.blender.org

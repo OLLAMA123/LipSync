@@ -1,6 +1,6 @@
 {
   "name": "lipreading",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI lip reading for video: Claude reads the lips and returns an edited video with highlighted lips and speech bubbles.",
   "author": {
     "name": "OLLAMA123",

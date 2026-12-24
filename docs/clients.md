@@ -14,7 +14,7 @@ lipreading-mcp setup
 lipreading-mcp doctor
 ```
 
-`setup` downloads the lip-reading networks (2.2 GB, once). `doctor` says what is still missing. Restart the app after connecting it.
+`setup` downloads two lip-reading networks (3.4 GB, once). Add `--networks 4` for all four (6.4 GB). `doctor` says what is still missing. Restart the app after connecting it.
 
 | App | Connect it with | Where the setting ends up |
 | --- | --- | --- |

@@ -17,7 +17,6 @@ import sys
 from pathlib import Path
 
 BANDS = ((0.85, 1.01, "85% and up"), (0.70, 0.85, "70 to 85%"), (0.55, 0.70, "55 to 70%"), (0.0, 0.55, "under 55%"))
-DIGITS = "zero one two three four five six seven eight nine".split()
 
 
 def seconds(stamp: str) -> float:
@@ -34,8 +33,9 @@ def cues(path: Path) -> list[tuple[float, float, str]]:
 
 
 def words(text: str) -> list[str]:
-    text = re.sub(r"[^a-z0-9' ]", " ", text.lower().replace("’", "'"))
-    return re.sub(r"(?<!\d)\d(?!\d)", lambda m: f" {DIGITS[int(m[0])]} ", text).split()
+    from lipreading_mcp.readers.panel import spell_numbers
+
+    return spell_numbers(re.sub(r"[^a-z0-9' ]", " ", text.lower().replace("’", "'"))).split()
 
 
 def right(said: list[str], read: list[str]) -> int:
@@ -48,11 +48,10 @@ def right(said: list[str], read: list[str]) -> int:
     return row[-1]
 
 
-def measure(video: str, subtitles: Path, start: float, end: float) -> list[dict]:
-    os.environ["LIPREADING_READERS"], wanted = "off", os.environ.get("LIPREADING_READERS", "")
+def measure(video: str, subtitles: Path, start: float, end: float, networks: int) -> list[dict]:
     from lipreading_mcp import jobs
     from lipreading_mcp.merge import agreement
-    from lipreading_mcp.readers import autoavsr
+    from lipreading_mcp.readers import panel
 
     video = os.path.abspath(video)
     job, task = jobs.open_job(video, video, start, end - start, 8)
@@ -60,12 +59,11 @@ def measure(video: str, subtitles: Path, start: float, end: float) -> list[dict]
         task.finished.wait()
         if task.error:
             raise task.error
-    os.environ["LIPREADING_READERS"] = wanted
-    readers = autoavsr.shared()
+    readers = panel.shared(panel.first(networks) if networks else panel.enabled(), lambda s: print(s, file=sys.stderr))
     if readers is None:
         sys.exit("The lip-reading networks are not installed. See the README.")
 
-    rows, by_turn = [], {}
+    rows, by_turn, turns = [], {}, []
     for a, b, text in cues(subtitles):
         if not start <= a < end:
             continue
@@ -76,14 +74,20 @@ def measure(video: str, subtitles: Path, start: float, end: float) -> list[dict]
         if turn.id in by_turn:
             by_turn[turn.id]["said"] += " " + text
             continue
-        read, votes = "", []
-        if turn.mouth_px >= 14:
-            read, _, votes = readers.read(*job.evidence(turn))
-        row = {"at": a, "said": text, "seen": True, "read": read, "agreement": round(agreement(votes), 3)}
+        row = {"at": a, "said": text, "seen": True, "read": "", "agreement": 0.0}
         row |= {"mouth_px": turn.mouth_px, "yaw": turn.yaw, "turn": [turn.start, turn.end]}
         by_turn[turn.id] = row
         rows.append(row)
-        print(f"{a:7.1f}s {row['agreement']:.0%} {read!r} <- {text!r}", file=sys.stderr, flush=True)
+        if turn.mouth_px >= 14:
+            turns.append((turn, row))
+
+    def progress(n: int, i: int) -> None:
+        print(f"\rnetwork {n + 1} of {len(readers.networks)}, turn {i + 1} of {len(turns)} ", end="", file=sys.stderr)
+
+    for (_, row), (read, _, votes) in zip(
+        turns, readers.read([job.evidence(t) for t, _ in turns], on=progress), strict=True
+    ):
+        row |= {"read": read, "agreement": round(agreement(votes), 3)}
     return rows
 
 
@@ -119,13 +123,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("files", nargs="+", help="VIDEO SUBTITLES, or with --report the .json files to combine")
     p.add_argument("--range", default="0-180", help="seconds, at most 180 per run")
+    p.add_argument("--networks", type=int, default=0, help="how many vote, 1 to 4 (default: all downloaded)")
     p.add_argument("--out", help="save the raw rows as .json")
     p.add_argument("--report", action="store_true")
     a = p.parse_args()
     if a.report:
         rows = [r for f in a.files for r in json.loads(Path(f).read_text("utf-8"))]
     else:
-        rows = measure(a.files[0], Path(a.files[1]), *map(float, a.range.split("-")))
+        rows = measure(a.files[0], Path(a.files[1]), *map(float, a.range.split("-")), a.networks)
         if a.out:
             Path(a.out).write_text(json.dumps(rows, indent=1) + "\n", "utf-8")
     print(report(rows))

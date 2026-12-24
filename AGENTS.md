@@ -13,7 +13,7 @@ An MCP server that lets a vision model read lips in video and renders the result
 | `lips.py` | landmarks to mouth shapes and speaking turns |
 | `strips.py` | the images the model reads, sized to token patches |
 | `fit.py` | text to mouth shapes, guess scoring without a network |
-| `readers/` | optional Auto-AVSR networks: crops, model, beam search, alignment |
+| `readers/` | the optional networks: `panel.py` crops, downloads, votes; `net.py` models; `decode.py` search, scores, alignment |
 | `merge.py` | word-by-word voting |
 | `render.py` | lip glow, bubbles, themes, subtitles |
 | `jobs.py` | background work, caching, turns and text to video |
