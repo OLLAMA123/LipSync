@@ -1,0 +1,146 @@
+import json
+
+import numpy as np
+import pytest
+
+from lipreading_mcp import fit, lips, merge, render, strips
+from lipreading_mcp.media import MediaError, frames, probe
+
+from .conftest import FPS, talking_face
+
+
+def line(person, text, start=1.0, end=3.0):
+    words = fit.word_times(lips.measure(person), FPS, 0, render.plain(text))
+    return render.Line(person.label, text, start, end, words)
+
+
+def test_probe_and_frames_keep_time(clip):
+    assert (clip.width, clip.height, clip.fps, clip.audio) == (640, 480, 25.0, False)
+    assert sum(1 for _ in frames(clip.path, 25, (64, 48), 1.0, 2.0)) == 50
+    with pytest.raises(MediaError):
+        probe("/nope.mp4")
+
+
+def test_turn_covers_the_talking_part():
+    (t,) = lips.find_turns([talking_face()], FPS, offset=10.0)
+    assert t.id == "A1" and t.readable == "good"
+    assert abs(t.start - 11.0) < 0.4 and abs(t.end - 13.0) < 0.4
+    assert 6 <= t.syllables <= 9  # it opens 8 times
+
+
+def test_a_still_face_is_silent():
+    assert lips.find_turns([talking_face(talk=(9, 9))], FPS, 0) == []
+
+
+def test_small_mouths_are_flagged():
+    (t,) = lips.find_turns([talking_face(height=40)], FPS, 0) or [None]
+    assert t is None or t.readable.startswith("poor")
+
+
+def test_timeline_marks_closures():
+    p = talking_face()
+    codes = lips.timeline(lips.measure(p), 25, 75, 1.0, FPS)
+    assert codes.count("M") >= 6
+
+
+def test_strip_tokens_match_the_image(clip):
+    import io
+
+    from PIL import Image
+
+    p = talking_face()
+    jpeg, n, tokens, covered = strips.lip_sheet(clip, p, lips.measure(p), FPS, 0, 1.0, 3.0)
+    size = Image.open(io.BytesIO(jpeg)).size
+    assert size[0] % 28 == 0 and size[1] % 28 == 0
+    assert tokens == size[0] * size[1] // 784 <= 1520
+    assert n >= 20 and covered == pytest.approx(3.0, abs=0.1)
+
+
+def test_vote_keeps_agreement_and_shows_splits():
+    r = merge.Reading
+    slots = merge.vote([r("i think you're right", 1), r("i thing you're right", 0.6), r("i think your right", 0.5)])
+    text = merge.consensus(slots)
+    assert text == "i think you're right"
+    votes = merge.explain(text, slots)
+    assert votes[0][1] == 1.0 and votes[1][2] == ["thing"]
+    assert merge.compact(votes) == "i {think|thing 71%} {you're|your 76%} right"
+
+
+def test_vote_handles_missing_and_extra_words():
+    r = merge.Reading
+    slots = merge.vote([r("we should go now", 1), r("we go now", 1), r("we should go right now", 1)])
+    assert merge.consensus(slots) == "we should go now"
+    assert merge.vote([]) == [] and merge.consensus([]) == ""
+
+
+def test_shape_score_prefers_matching_closures():
+    """Four 'bah' closures a second should beat a sentence with no lip contact at all."""
+    m = lips.measure(talking_face(seconds=2, talk=(0, 2)))
+    assert fit.score(m, "papa mama papa mama") > fit.score(m, "yes we see these keys")
+    assert fit.score(m, "") == 0
+
+
+def test_lookalikes_share_a_shape():
+    assert set(fit.lookalikes("pat")) & {"bat", "mat", "man", "bad", "mad", "ban"}
+
+
+def test_word_times_are_ordered():
+    p = talking_face()
+    t = fit.word_times(lips.measure(p), FPS, 5.0, "one two, three four!")
+    assert [w for w, *_ in t] == ["one", "two,", "three", "four!"]
+    assert t[0][1] == 5.0 and all(a[2] == b[1] for a, b in zip(t, t[1:], strict=False))
+
+
+def test_brackets_mark_unsure_words():
+    assert render.parse("I [think so] maybe [not].") == [("I", False), ("think", True), ("so", True), ("maybe", False), ("not.", True)]
+    assert render.plain("I [think so]") == "I think so"
+
+
+@pytest.mark.parametrize("theme", render.THEMES)
+def test_every_theme_paints_only_when_someone_speaks(clip, theme):
+    p = talking_face()
+    s = render.Scene(clip, [p], FPS, 0, [line(p, "hello [there] everyone")], theme=theme, label=False)
+    blank = np.full((s.size[1], s.size[0], 3), 90, np.uint8)
+    assert (s.paint(blank.copy(), 0.2) == blank).all()
+    during = s.paint(blank.copy(), 2.0)
+    assert (during != blank).any()
+    color = during[np.abs(during.astype(int) - 90).max(2) > 60]
+    assert len(color) > 500
+
+
+def rect(b, i):
+    (w, h), c = b.size, b.path[i]
+    return c[0] - w / 2, c[1] - h / 2, c[0] + w / 2, c[1] + h / 2
+
+
+def test_bubbles_avoid_faces_edges_and_each_other(clip):
+    a, b = talking_face("A", (170, 260)), talking_face("B", (470, 260))
+    long = "this is a rather long sentence, that has to wrap onto several rows and then a second page as well"
+    s = render.Scene(clip, [a, b], FPS, 0, [line(a, long), line(b, long)])
+    r = [rect(x, 50) for x in s.bubbles]
+    W, H = s.size
+    for x0, y0, x1, y1 in r:
+        assert x0 >= 0 and y0 >= 0 and x1 <= W and y1 <= H
+    overlap = min(r[0][2], r[1][2]) - max(r[0][0], r[1][0]), min(r[0][3], r[1][3]) - max(r[0][1], r[1][1])
+    assert min(overlap) <= 1
+    eyes = 260 * s.scale - 160 * s.scale * 0.12
+    for (x0, y0, x1, y1), cx in zip(r, (170 * s.scale, 470 * s.scale), strict=True):
+        assert not (x0 < cx < x1 and y0 < eyes < y1)
+    assert len(s.bubbles[0].pages) >= 2
+    assert sum(len(p.words) for p in s.bubbles[0].pages) == len(long.split())
+
+
+def test_same_name_same_colour_after_a_cut():
+    people = [talking_face("A"), talking_face("B"), talking_face("C", first=100)]
+    who = render.speakers(people, {"A": "Sam", "C": "Sam"})
+    assert who["A"] == who["C"] and who["A"][1] != who["B"][1]
+
+
+def test_subtitle_formats():
+    p = talking_face()
+    lines = [line(p, "hello [there]")]
+    srt = render.subtitles(lines, {"A": "Sam"}, "srt")
+    assert srt.startswith("1\n00:00:01,000 --> 00:00:03,000\nSam: hello there\n")
+    assert render.subtitles(lines, None, "vtt").startswith("WEBVTT\n\n1\n00:00:01.000 -->")
+    data = json.loads(render.subtitles(lines, None, "json"))
+    assert [w["uncertain"] for w in data[0]["words"]] == [False, True]

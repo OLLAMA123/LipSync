@@ -1,0 +1,67 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lipreading-mcp"
+version = "0.1.0"
+description = "AI lip reading MCP server: give Claude, Codex or any AI agent a video and get it back with highlighted lips and speech bubbles showing what people say."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.11"
+authors = [{ name = "OLLAMA123" }]
+keywords = [
+  "lip-reading", "lipreading", "lip-reader", "mcp", "mcp-server", "model-context-protocol", "visual-speech-recognition",
+  "vsr", "speech-bubbles", "silent-video", "claude", "claude-code", "codex", "ai-agents", "video-captions", "auto-avsr",
+]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Topic :: Multimedia :: Video",
+  "Topic :: Scientific/Engineering :: Artificial Intelligence",
+  "Topic :: Scientific/Engineering :: Image Recognition",
+]
+dependencies = [
+  "mcp>=2.4,<3",
+  "mediapipe>=1.5,<2",
+  "numpy>=2",
+  "pillow>=11",
+  "imageio-ffmpeg>=0.6",
+  "cmudict>=1.1",
+  "yt-dlp",
+]
+
+[project.optional-dependencies]
+reader = ["torch>=2.6", "sentencepiece>=0.2"]
+
+[project.scripts]
+lipreading-mcp = "lipreading_mcp.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/OLLAMA123/LipSync"
+Issues = "https://github.com/OLLAMA123/LipSync/issues"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.9"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lipreading_mcp"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "NOTICE"]
+
+[tool.ruff]
+line-length = 120
+src = ["src"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "C4"]
+ignore = ["E501", "SIM905"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning"]

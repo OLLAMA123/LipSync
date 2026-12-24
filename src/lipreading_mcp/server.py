@@ -1,0 +1,245 @@
+"""The MCP server: four tools, compact answers."""
+
+from __future__ import annotations
+
+import os
+import re
+import time
+from typing import Annotated, Any, Literal
+
+import anyio
+import cv2
+from mcp.server import MCPServer
+from mcp.server.mcpserver import Context, Image
+from mcp.server.mcpserver.exceptions import ToolError
+from mcp.types import ToolAnnotations
+from pydantic import Field
+
+from . import __version__, fit, jobs
+from .lips import LEGEND, Turn, timeline
+from .media import MediaError, resolve
+from .strips import image_tokens, lip_sheet, scene
+
+WAIT = float(os.environ.get("LIPREADING_WAIT", "45"))  # stay under Codex's 60 s tool timeout
+
+INSTRUCTIONS = """\
+Read lips in video and return an edited video: glowing lips plus speech bubbles with what people say.
+
+Flow: lipread(video) -> look at doubtful turns -> score your guesses -> render(job, text).
+You are the reader and the judge. Drafts come from lip-reading networks when installed; {a|b 55%} means they split there, plain words are agreed.
+
+Read well:
+- Go by mouth shape, not by what you expect. p/b/m look identical, so do f/v, t/d/n/l/s/z, k/g/h, sh/ch/j. A cyan bar marks lips touching (p b m).
+- Match the length and the timing of closures. "opens 5x" is a floor on syllables, since quick ones blur together; people say 4-6 a second. Then use the setting, who is talking to whom and the previous turn to choose between look-alikes.
+- Write 3+ different full-sentence guesses per doubtful turn and let `score` rank them. Close scores mean you cannot tell.
+- Never invent. Put [brackets] around words you are unsure of; leave a turn out if it is unreadable and say so.
+- Tell the user the text is a best guess, not a transcript.
+"""
+
+mcp = MCPServer(
+    "lipreading",
+    title="LipSync: AI Lip Reading",
+    description="Read lips in any video and get it back with highlighted lips and speech bubbles.",
+    instructions=INSTRUCTIONS,
+    website_url="https://github.com/OLLAMA123/LipSync",
+    version=__version__,
+)
+
+READ = ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=False)
+
+
+async def _wait(t: jobs.Task, ctx: Context | None) -> bool:
+    """Wait for a task, but hand control back before the client's timeout."""
+    until = time.monotonic() + WAIT
+    while not t.finished.is_set() and time.monotonic() < until:
+        if ctx:
+            await ctx.report_progress(round(t.fraction * 100, 1), 100, t.stage)
+        with anyio.move_on_after(1.0):
+            await anyio.to_thread.run_sync(t.finished.wait, 1.0, abandon_on_cancel=True)
+    if not t.finished.is_set():
+        return False
+    if t.error:
+        raise _friendly(t.error)
+    return True
+
+
+def _friendly(e: Exception) -> Exception:
+    return ToolError(str(e)) if isinstance(e, (MediaError, ValueError)) else e
+
+
+async def _run(fn, *args) -> Any:
+    try:
+        return await anyio.to_thread.run_sync(lambda: fn(*args))
+    except (MediaError, ValueError) as e:
+        raise ToolError(str(e)) from e
+
+
+def _row(t: Turn) -> str:
+    said = jobs.draft_text(t)
+    flag = "" if t.readable == "good" else f" ({t.readable})"
+    return f"{t.id} {t.start:.2f}-{t.end:.2f} opens {t.syllables}x{flag}" + (f": {said}" if said else "")
+
+
+@mcp.tool(
+    title="Read lips in a video",
+    annotations=ToolAnnotations(read_only_hint=True, idempotent_hint=True, open_world_hint=True),
+    structured_output=False,
+)
+async def lipread(
+    video: Annotated[str, Field(description="File path or link (YouTube, X, TikTok...)")],
+    ctx: Context,
+    start: Annotated[float, Field(description="Seconds")] = 0,
+    duration: Annotated[float, Field(description="Seconds, 0 = to the end. At most 180 per job")] = 0,
+    people: Annotated[int, Field(ge=1, le=20, description="Most faces to follow at once")] = 6,
+) -> list[Any]:
+    """Start here. Finds everyone, when each of them speaks, and drafts the words if a local reader is installed. Returns a job id, the speaking turns, and one frame showing who is A, B, C."""
+    if re.match(r"https?://", video):
+        t = jobs.task(f"download:{video}", lambda on: (on.at("downloading"), resolve(video))[1])
+        if not await _wait(t, ctx):
+            return [f"Working: {t.status()}. Call lipread again with the same arguments."]
+        path = t.result
+    else:
+        path = await _run(resolve, video)
+    job, t = await _run(jobs.open_job, path, video, start, duration, people)
+    if t and not await _wait(t, ctx):
+        return [f"Working on job {job.id}: {t.status()}. Call lipread again with the same arguments."]
+    i = job.info
+    head = f"job {job.id} | {i.width}x{i.height} {i.fps:g}fps | {job.start:g}-{job.start + job.duration:g}s of {i.duration:.1f}s"
+    if not job.people:
+        return [head, "No faces found. Try a closer or sharper part of the video."]
+    who = ", ".join(f"{p.label} {p.mouth_width:.0f}px" for p in job.people[:20])
+    lines = [head, f"mouth widths: {who} (30px+ reads well)"]
+    if job.reader.startswith("unavailable"):
+        lines.append(f"local reader {job.reader}. Read the strips yourself with look.")
+    elif job.reader:
+        lines.append(f"drafts by {job.reader}")
+    else:
+        lines.append("no local reader installed, so no drafts: read each turn yourself with look, then score")
+    lines += [_row(t) for t in job.turns] or [
+        "Nobody seems to be speaking. If you disagree, use a range such as A@1.0-3.5."
+    ]
+    if job.start + job.duration < i.duration - 0.5:
+        lines.append(f"More video left: call again with start={job.start + job.duration:g}.")
+    at = job.turns[0].start + 0.2 if job.turns else job.start + job.duration / 2
+    jpeg, _ = await _run(scene, job.info, job.people, job.fps, job.start, at)
+    return ["\n".join(lines), Image(data=jpeg, format="jpeg")]
+
+
+@mcp.tool(title="Look at lips up close", annotations=READ, structured_output=False)
+async def look(
+    job: str,
+    turns: Annotated[list[str] | str, Field(description='Turn ids, or your own range: ["A1", "B@3.2-4.5"]')] = "",
+    detail: Annotated[
+        Literal["low", "normal", "high"], Field(description="Frames and size. normal is ~500 tokens for 3 s, high ~3x")
+    ] = "normal",
+    zoom: Annotated[float, Field(ge=0.5, le=2.0, description="Under 1 shows more of the face")] = 1.0,
+    at: Annotated[float | None, Field(description="Also show the whole labelled frame at this second")] = None,
+) -> list[Any]:
+    """See the mouth frame by frame for some turns, cropped from original pixels, with measured lip shapes over time. Use it for doubtful words, or for every turn when there are no drafts."""
+    j = await _run(jobs.get_job, job)
+    keys = [turns] if isinstance(turns, str) else turns
+    keys = [k for part in keys for k in re.split(r"[,\s]+", part) if k]
+    if not keys and at is None:
+        raise ToolError("Say which turns to look at, or give `at` for a whole frame.")
+    out: list[Any] = []
+    if at is not None:
+        jpeg, _ = await _run(scene, j.info, j.people, j.fps, j.start, at)
+        out.append(Image(data=jpeg, format="jpeg"))
+    if keys:
+        out.append(f"shapes: {LEGEND}")
+    for key in keys[:12]:
+        t = await _run(j.turn, key)
+        p = j.person(t.who)
+        a, b = j.span(t)
+        shapes = timeline(j.whole_mouth(t.who), a, b, t.start, j.fps)
+        jpeg, n, _, covered = await _run(
+            lip_sheet, j.info, p, j.whole_mouth(t.who), j.fps, j.start, t.start, t.end, detail, zoom
+        )
+        more = (
+            f" | shown up to {covered:.2f}, continue with {t.who}@{covered:.2f}-{t.end:.2f}"
+            if covered < t.end - 0.1
+            else ""
+        )
+        out += [f"{_row(t)} | {n} frames{more}\n{shapes}", Image(data=jpeg, format="jpeg")]
+    if len(keys) > 12:
+        out.append(f"Stopped after 12 turns. Next: {', '.join(keys[12:])}")
+    return out
+
+
+@mcp.tool(title="Score guesses against the lips", annotations=READ, structured_output=False)
+async def score(
+    job: str,
+    guesses: Annotated[dict[str, list[str]], Field(description='{"A1": ["sentence one", "sentence two"]}')],
+) -> str:
+    """Rank your sentences for each turn by how well they fit the lips. shape = fit to measured lip geometry (0-100). reader = log-probability from the local network when installed (closer to 0 is better; a gap over 3 is a clear win)."""
+    j = await _run(jobs.get_job, job)
+    out = []
+    for key, texts in guesses.items():
+        t = await _run(j.turn, key)
+        rows = await _run(j.score, t, [g for g in texts if g.strip()][:30])
+        out.append(key)
+        for r in rows:
+            reader = f" reader {r['reader']:.1f}" if "reader" in r else ""
+            out.append(f"  {r['text']} |{reader} shape {r['shape']:.0f}")
+        if rows:
+            same = [f"{w}={'/'.join(x)}" for w in fit.words(rows[0]["text"]) if (x := fit.lookalikes(w, 4))]
+            if same:
+                out.append(f"  look the same: {', '.join(same[:8])}")
+    return "\n".join(out)
+
+
+@mcp.tool(
+    title="Render the video",
+    annotations=ToolAnnotations(
+        read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
+    ),
+    structured_output=False,
+)
+async def render(
+    job: str,
+    ctx: Context,
+    text: Annotated[
+        dict[str, str] | None,
+        Field(
+            description='What each turn says: {"A1": "I think [you\'re] right"}. [brackets] = unsure. Only these turns get bubbles. Omit to use the drafts'
+        ),
+    ] = None,
+    names: Annotated[
+        dict[str, str] | None,
+        Field(description='Shown in the bubble: {"A": "Coach"}. Give one person the same name after a cut'),
+    ] = None,
+    theme: Literal["clean", "glass", "neon", "comic", "caption"] = "clean",
+    lips: Annotated[Literal["speaking", "all", "off"], Field(description="Whose lips glow")] = "speaking",
+    preview_at: Annotated[
+        float | None, Field(description="Return one still at this second instead of rendering")
+    ] = None,
+    out: Annotated[str | None, Field(description="Output .mp4, .mov or .gif. Default: next to the source")] = None,
+    also: Annotated[list[Literal["srt", "vtt", "json", "txt", "gif"]] | None, Field(description="Extra files")] = None,
+    label: Annotated[bool, Field(description='Small "AI lip-read" note in the corner')] = True,
+    height: Annotated[int, Field(ge=0, le=2160, description="Short side in px, 0 = 720 to 1080 from the source")] = 0,
+) -> list[Any]:
+    """Make the finished video: glowing lips and speech bubbles above heads, words lighting up as they are spoken. Original sound is kept."""
+    j = await _run(jobs.get_job, job)
+    style = {"theme": theme, "names": names, "lips": lips, "label": label, "height": height}
+    if preview_at is not None:
+        img = await _run(lambda: j.scene(text, **style).still(preview_at))
+        f = min(1.0, 1120 / max(img.shape[:2]))
+        img = cv2.resize(img, None, fx=f, fy=f, interpolation=cv2.INTER_AREA)
+        jpeg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 85])[1].tobytes()
+        return [
+            f"preview at {preview_at:g}s (~{image_tokens(img.shape[1], img.shape[0])} tokens)",
+            Image(data=jpeg, format="jpeg"),
+        ]
+    t = await _run(lambda: jobs.render(j, text, out, also=also, **style))
+    if not await _wait(t, ctx):
+        return [f"Rendering: {t.status()}. Call render again with the same arguments."]
+    return ["Saved:\n" + "\n".join(str(p) for p in t.result)]
+
+
+@mcp.prompt(title="Read lips in a video", description="Lip-read a video and render it with speech bubbles")
+def read_lips(video: str, theme: str = "clean") -> str:
+    return (
+        f"Read the lips in {video} with the lipreading tools. Look closely at every doubtful turn, score at least three "
+        f"guesses for each, check one preview, then render with theme={theme}. Finish with the file path and the "
+        "transcript, marking the words you are unsure of."
+    )
