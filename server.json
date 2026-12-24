@@ -1,0 +1,16 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.OLLAMA123/lipreading-mcp",
+  "title": "LipSync: AI Lip Reading",
+  "description": "Read lips in any video. Returns it with highlighted lips and speech bubbles.",
+  "repository": { "url": "https://github.com/OLLAMA123/LipSync", "source": "github" },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "lipreading-mcp",
+      "version": "0.1.0",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}

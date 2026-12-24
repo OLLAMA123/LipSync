@@ -182,6 +182,13 @@ def _video(a: argparse.Namespace) -> int:
         print(
             f"{turn.id} {turn.start:.2f}-{turn.end:.2f} {(a.text or {}).get(turn.id) or jobs.draft_text(turn) or '(not read)'}"
         )
+    if not a.text and not any(turn.draft for turn in job.turns):
+        print(
+            "error: nothing was read. Install the lip-reading networks (the [reader] extra, then `lipreading-mcp setup`), "
+            "pass --text, or let an AI client read the lips.",
+            file=sys.stderr,
+        )
+        return 1
     t = jobs.render(job, a.text, a.out, theme=a.theme, names=a.names, label=not a.no_label, also=a.also)
     wait(t)
     print(*t.result, sep="\n")

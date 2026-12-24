@@ -1,0 +1,12 @@
+{
+  "name": "lipreading",
+  "version": "0.1.0",
+  "description": "AI lip reading for video, with highlighted lips and speech bubbles.",
+  "contextFileName": "skills/lip-reading/SKILL.md",
+  "mcpServers": {
+    "lipreading": {
+      "command": "uvx",
+      "args": ["--from", "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSync", "lipreading-mcp"]
+    }
+  }
+}

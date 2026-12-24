@@ -8,8 +8,11 @@ from __future__ import annotations
 
 import json
 import math
+import os
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from itertools import islice
 from pathlib import Path
 
 import cv2
@@ -90,14 +93,21 @@ def plain(text: str) -> str:
 
 
 def speakers(people: list[Person], names: dict[str, str] | None) -> dict[str, tuple[str, str]]:
-    """label -> (display name, colour). The same name keeps its colour across cuts."""
-    names = names or {}
+    """label -> (display name, colour). The same name keeps its colour across cuts.
+
+    A name that is another person's letter, {"C": "A"}, links the two without showing a name.
+    """
+    names = dict(names or {})
+    labels = {p.label for p in people}
+    same = {a: b for a, b in names.items() if b in labels}
+    names = {a: b for a, b in names.items() if a not in same}
     order: dict[str, str] = {}
     out = {}
     for p in people:
-        key = names.get(p.label, p.label)
-        color = order.setdefault(key, COLORS[len(order) % len(COLORS)])
-        out[p.label] = (names.get(p.label, ""), color)
+        root = same.get(p.label) or p.again or p.label
+        name = names.get(p.label) or names.get(root, "")
+        color = order.setdefault(name or root, COLORS[len(order) % len(COLORS)])
+        out[p.label] = (name, color)
     return out
 
 
@@ -302,15 +312,17 @@ def _pop(x: float) -> float:
 
 
 def _box(x: np.ndarray, y: np.ndarray, w: float, h: float, r: float) -> np.ndarray:
-    r = min(r, w / 2, h / 2)
+    w, h = float(w), float(h)
+    r = min(float(r), w / 2, h / 2)
     qx, qy = np.abs(x) - w / 2 + r, np.abs(y) - h / 2 + r
     return np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
 
 
 def _cone(x: np.ndarray, y: np.ndarray, a: np.ndarray, b: np.ndarray, ra: float, rb: float) -> np.ndarray:
-    ab = b - a
-    t = np.clip(((x - a[0]) * ab[0] + (y - a[1]) * ab[1]) / (ab @ ab + 1e-6), 0, 1)
-    return np.hypot(x - a[0] - ab[0] * t, y - a[1] - ab[1] * t) - (ra + (rb - ra) * t)
+    (ax, ay), (dx, dy) = map(float, a), map(float, b - a)  # plain floats keep the arrays float32
+    x, y = x - ax, y - ay
+    t = np.clip((x * dx + y * dy) / (dx * dx + dy * dy + 1e-6), 0, 1)
+    return np.hypot(x - dx * t, y - dy * t) - (float(ra) + float(rb - ra) * t)
 
 
 def _smin(a: np.ndarray, b: np.ndarray, k: float) -> np.ndarray:
@@ -335,8 +347,15 @@ def _tail(d, x, y, w, h, tip, px):
     t = np.linspace(0, 1, 5)[:, None]
     curve = (1 - t) ** 2 * root + 2 * t * (1 - t) * bend + t**2 * end
     radii = np.linspace(px * 0.52, px * 0.04, 5)
-    tail = np.min([_cone(x, y, curve[i], curve[i + 1], radii[i], radii[i + 1]) for i in range(4)], 0)
-    return _smin(d, tail, px * 0.35)
+    # Only the pixels near the tail can change.
+    (x0, y0), (x1, y1) = curve.min(0) - px * 1.6, curve.max(0) + px * 1.6
+    xs = slice(*np.searchsorted(x[0], [x0, x1]))
+    ys = slice(*np.searchsorted(y[:, 0], [y0, y1]))
+    x, y = x[ys, xs], y[ys, xs]
+    if x.size:
+        tail = np.minimum.reduce([_cone(x, y, curve[i], curve[i + 1], radii[i], radii[i + 1]) for i in range(4)])
+        d[ys, xs] = _smin(d[ys, xs], tail, float(px * 0.35))
+    return d
 
 
 def _draw_bubble(img: np.ndarray, b: _Bubble, theme: Theme, px: int, t: float, k: float) -> None:
@@ -412,7 +431,7 @@ def _draw_bubble(img: np.ndarray, b: _Bubble, theme: Theme, px: int, t: float, k
     text = np.full((*ink.shape, 3), _bgr(theme.text), np.float32)
     if theme.pill and now >= 0 and t < page.words[now].end + 0.35:
         q, r = page.words[now], page.words[max(0, now - 1)]
-        slide = _ease((t - q.start) / 0.11) if r.y == q.y else 1.0
+        slide = _ease((t - q.start + 0.03) / 0.06) if r.y == q.y else 1.0
         left, right = r.x + (q.x - r.x) * slide, r.x + r.w + (q.x + q.w - r.x - r.w) * slide
         X = np.arange(ink.shape[1], dtype=np.float32)[None] - (left + right) / 2
         Y = np.arange(ink.shape[0], dtype=np.float32)[:, None] - q.y
@@ -432,7 +451,7 @@ def _draw_lips(img: np.ndarray, pts: np.ndarray, color: np.ndarray, amount: floa
     H, W = img.shape[:2]
     outer = contour(pts, "outer")
     width = float(np.ptp(outer[:, 0]))
-    line = float(np.clip(width * 0.028, 1.3, 7))
+    line = float(np.clip(width * 0.028, 1.7, 7))
     m = int(line * 7 + 4)
     x0, y0 = np.floor(outer.min(0) - m).astype(int).clip(0)
     x1, y1 = np.ceil(outer.max(0) + m).astype(int)
@@ -496,6 +515,7 @@ class Scene:
         self, info: Info, people: list[Person], fps: float, offset: float, lines: list[Line], *,
         theme: str = "clean", names: dict[str, str] | None = None, lips: str = "speaking",
         label: bool = True, height: int = 0,
+        cuts: list[int] | None = None,
     ):  # fmt: skip
         if theme not in THEMES:
             raise ValueError(f"Unknown theme {theme!r}. Pick one of: {', '.join(THEMES)}.")
@@ -515,7 +535,9 @@ class Scene:
             pages = _paginate(ln, name, self.theme, self.px, max_w if self.theme.bubble else W * 0.8)
             read = len(ln.words) / 4.0  # nobody reads faster than ~4 words a second
             p = by_label[ln.who]
-            stop = offset + (p.last + 1) / fps
+            # Stay up if the face is lost, but never outlive the shot.
+            later = [c for c in cuts or [] if c > p.first]
+            stop = offset + (min(later) if later else max(p.last + 1, self._clock(ln.end + 0.55))) / fps
             hide = min(max(ln.end + 0.55, ln.start + read), stop + 0.05)
             self.bubbles.append(_Bubble(ln, _bgr(color), pages, ln.start - 0.12, hide, person=p))
         for n, a in enumerate(self.bubbles):  # one bubble per person at a time
@@ -588,11 +610,20 @@ class Scene:
             size = (round(size[0] * f / 2) * 2, round(size[1] * f / 2) * 2)
         sound = self.info.path if self.info.audio and not gif else None
         with Writer(out, size, fps, sound, start, duration) as w:
-            for i, bgr in enumerate(frames(self.info.path, fps, self.size, start, duration)):
-                img = self.paint(bgr.copy(), start + i / fps)
-                w.write(img if size == self.size else cv2.resize(img, size, interpolation=cv2.INTER_AREA))
-                if i % 10 == 0:
-                    progress(min(1.0, i / total))
+
+            def finish(job: tuple[int, np.ndarray]) -> np.ndarray:
+                img = self.paint(job[1].copy(), start + job[0] / fps)
+                return img if size == self.size else cv2.resize(img, size, interpolation=cv2.INTER_AREA)
+
+            source = enumerate(frames(self.info.path, fps, self.size, start, duration))
+            workers = min(8, os.cpu_count() or 2)
+            done = 0
+            with ThreadPoolExecutor(workers) as pool:
+                while batch := list(islice(source, workers * 2)):
+                    for img in pool.map(finish, batch):
+                        w.write(img)
+                    done += len(batch)
+                    progress(min(1.0, done / total))
         return Path(out)
 
 

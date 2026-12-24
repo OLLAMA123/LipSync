@@ -81,6 +81,7 @@ class Person:
     first: int
     points: np.ndarray  # (n, 478, 2)
     shapes: np.ndarray  # (n, 52)
+    again: str = ""  # label of the earlier track this one continues, after a short dropout
 
     @property
     def last(self) -> int:
@@ -255,8 +256,29 @@ def track(
     done = [t for t in done if len(t.points) >= fps * 0.4]
     shot = lambda t: sum(c <= t.first for c in cuts)  # noqa: E731
     done.sort(key=lambda t: (shot(t), float(np.median([p[:, 0].mean() for p in t.points]))))
-    people = [Person(_name(n), t.first, np.stack(t.points), np.stack(t.shapes)) for n, t in enumerate(done)]
+    people = [Person("", t.first, np.stack(t.points), np.stack(t.shapes)) for t in done]
+    people = [p for p in people if p.mouth_width >= 8]  # smaller is a false detection or hopeless
+    for n, p in enumerate(people):
+        p.label = _name(n)
+    _reconnect(people, cuts, fps)
     return people, cuts, fps
+
+
+def _reconnect(people: list[Person], cuts: list[int], fps: float) -> None:
+    """Someone who looked away and came back in the same shot is the same person."""
+    shot = lambda i: sum(c <= i for c in cuts)  # noqa: E731
+    for p in people:
+        best = None
+        for q in people:
+            wait = p.first - q.last
+            if q is p or wait <= 0 or wait > fps * 10 or shot(p.first) != shot(q.first):
+                continue
+            size = q.face_height
+            far = float(np.linalg.norm(p.points[0].mean(0) - q.points[-1].mean(0))) / size
+            if far < 1.2 and 0.6 < p.face_height / size < 1.7 and (best is None or wait < best[0]):
+                best = (wait, q)
+        if best:
+            p.again = best[1].again or best[1].label
 
 
 def _bounds(p: np.ndarray) -> np.ndarray:

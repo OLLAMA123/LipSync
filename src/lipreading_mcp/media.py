@@ -130,7 +130,7 @@ class Writer:
                 if duration is not None:
                     cmd += ["-t", f"{duration:.4f}"]
                 cmd += ["-i", audio_from, "-map", "0:v", "-map", "1:a:0?", "-c:a", "aac", "-b:a", "192k"]
-            cmd += ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-pix_fmt", "yuv420p"]
+            cmd += ["-c:v", "libx264", "-preset", "fast", "-crf", "18", "-pix_fmt", "yuv420p"]
             cmd += ["-movflags", "+faststart"]
         self.err = tempfile.TemporaryFile()  # noqa: SIM115
         self.proc = subprocess.Popen([*cmd, str(self.tmp)], stdin=subprocess.PIPE, stderr=self.err)

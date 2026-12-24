@@ -113,7 +113,10 @@ def lip_sheet(
     lo, hi = np.percentile(np.stack([cells[i] for i in idx])[:, ::4, ::4], [1, 99])
     gain = 235 / max(hi - lo, 60)
 
-    cols = min(cols, len(idx))
+    # Empty cells are billed too, so pick the row length that leaves the fewest.
+    cols = min(
+        range(min(cols, len(idx)), max(1, min(cols, len(idx)) // 2) - 1, -1), key=lambda c: math.ceil(len(idx) / c) * c
+    )
     rows = math.ceil(len(idx) / cols)
     sheet = np.zeros((rows * ch, cols * cw, 3), np.uint8)
     for k, i in enumerate(idx):
@@ -132,9 +135,37 @@ def lip_sheet(
     return _jpeg(img, 88), len(idx), image_tokens(*img.size), covered
 
 
-def scene(info: Info, people: list[Person], fps: float, offset: float, at: float) -> tuple[bytes, int]:
-    """One small frame with everyone's letter on it, so the model knows who is who."""
-    scale = min(1.0, 784 / max(info.width, info.height))
+def cast(
+    info: Info, people: list[Person], fps: float, offset: float, cuts: list[int], busy: set[str]
+) -> tuple[bytes, int]:
+    """Who is who: one labelled frame per shot, small when there are many shots."""
+    moments = []
+    for a, b in zip(cuts, [*cuts[1:], 10**9], strict=True):
+        here = [p for p in people if a <= p.first < b]
+        if not here:
+            continue
+        # The moment with the most speakers, then the most people, on screen.
+        marks = [(p.first + p.last) // 2 for p in here] + [p.first + 2 for p in here]
+        seen = lambda i, ps=here: [p for p in ps if p.first <= i <= p.last]  # noqa: E731
+        moments.append(max(marks, key=lambda i: (sum(p.label in busy for p in seen(i)), len(seen(i)))))
+    if len(moments) <= 1:
+        return scene(info, people, fps, offset, offset + (moments[0] if moments else 0) / fps)
+    moments = moments[:12]
+    wide = 364 if info.width >= info.height else 196
+    cols = min(len(moments), SHEET_W // wide)
+    tall = math.ceil(wide * info.height / info.width / PATCH) * PATCH
+    sheet = Image.new("RGB", (cols * wide, math.ceil(len(moments) / cols) * tall))
+    for n, i in enumerate(moments):
+        jpeg, _ = scene(info, people, fps, offset, offset + i / fps, wide if info.width >= info.height else tall)
+        sheet.paste(Image.open(io.BytesIO(jpeg)), (n % cols * wide, n // cols * tall))
+    return _jpeg(sheet, 82), image_tokens(*sheet.size)
+
+
+def scene(
+    info: Info, people: list[Person], fps: float, offset: float, at: float, longest: int = 784
+) -> tuple[bytes, int]:
+    """One small frame with everyone's letter on it."""
+    scale = min(1.0, longest / max(info.width, info.height))
     size = (max(2, round(info.width * scale)), max(2, round(info.height * scale)))
     bgr = next(frames(info.path, fps, size, at, 1.0), None)
     if bgr is None:

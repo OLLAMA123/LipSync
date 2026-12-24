@@ -20,14 +20,19 @@ def readers(cache, monkeypatch):
     monkeypatch.setenv("LIPREADING_READERS", "a")
     torch.manual_seed(3)
     for name, model in (
-        ("a", VSR(vocab=5049, dim=16, heads=2, hidden=16, layers=1, dec_hidden=16, dec_layers=1, kernel=31, legacy=False)),
+        (
+            "a",
+            VSR(vocab=5049, dim=16, heads=2, hidden=16, layers=1, dec_hidden=16, dec_layers=1, kernel=31, legacy=False),
+        ),
         ("lm", LanguageModel(5049, 8, dim=16, heads=2, hidden=16, layers=1, positions=False)),
     ):
         folder = autoavsr.folder(name)
         folder.mkdir(parents=True)
         torch.save(model.state_dict(), folder / "model.pth")
         conf = {"transformer_encoder_attn_layer_type": "rel_mha", "rel_pos_type": "latest"}
-        (folder / "model.json").write_text(json.dumps([5049, 5049, {"head": 2, "pos_enc": "none", **(conf if name == "a" else {})}]))
+        (folder / "model.json").write_text(
+            json.dumps([5049, 5049, {"head": 2, "pos_enc": "none", **(conf if name == "a" else {})}])
+        )
     monkeypatch.setattr(autoavsr, "_shared", None)
     return autoavsr.shared(download=False)
 

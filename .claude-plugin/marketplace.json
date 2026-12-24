@@ -1,0 +1,14 @@
+{
+  "name": "lipsync",
+  "owner": { "name": "OLLAMA123", "url": "https://github.com/OLLAMA123" },
+  "description": "AI lip reading for video",
+  "plugins": [
+    {
+      "name": "lipreading",
+      "source": "./",
+      "description": "Read lips in any video and get it back with highlighted lips and speech bubbles.",
+      "category": "video",
+      "keywords": ["lip-reading", "video", "speech-bubbles", "mcp"]
+    }
+  ]
+}

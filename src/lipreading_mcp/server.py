@@ -18,7 +18,7 @@ from pydantic import Field
 from . import __version__, fit, jobs
 from .lips import LEGEND, Turn, timeline
 from .media import MediaError, resolve
-from .strips import image_tokens, lip_sheet, scene
+from .strips import cast, image_tokens, lip_sheet, scene
 
 WAIT = float(os.environ.get("LIPREADING_WAIT", "45"))  # stay under Codex's 60 s tool timeout
 
@@ -32,6 +32,8 @@ Read well:
 - Go by mouth shape, not by what you expect. p/b/m look identical, so do f/v, t/d/n/l/s/z, k/g/h, sh/ch/j. A cyan bar marks lips touching (p b m).
 - Match the length and the timing of closures. "opens 5x" is a floor on syllables, since quick ones blur together; people say 4-6 a second. Then use the setting, who is talking to whom and the previous turn to choose between look-alikes.
 - Write 3+ different full-sentence guesses per doubtful turn and let `score` rank them. Close scores mean you cannot tell.
+- A turn is only a moving mouth. Skip it if the strip shows a smile, a yawn or chewing.
+- People get new letters after a cut. names={"C": "A"} tells render that C is A again.
 - Never invent. Put [brackets] around words you are unsure of; leave a turn out if it is unreadable and say so.
 - Tell the user the text is a best guess, not a transcript.
 """
@@ -92,7 +94,7 @@ async def lipread(
     duration: Annotated[float, Field(description="Seconds, 0 = to the end. At most 180 per job")] = 0,
     people: Annotated[int, Field(ge=1, le=20, description="Most faces to follow at once")] = 6,
 ) -> list[Any]:
-    """Start here. Finds everyone, when each of them speaks, and drafts the words if a local reader is installed. Returns a job id, the speaking turns, and one frame showing who is A, B, C."""
+    """Start here. Finds everyone, when each of them speaks, and drafts the words if a local reader is installed. Returns a job id, the speaking turns, and a labelled frame of each shot showing who is A, B, C."""
     if re.match(r"https?://", video):
         t = jobs.task(f"download:{video}", lambda on: (on.at("downloading"), resolve(video))[1])
         if not await _wait(t, ctx):
@@ -107,7 +109,9 @@ async def lipread(
     head = f"job {job.id} | {i.width}x{i.height} {i.fps:g}fps | {job.start:g}-{job.start + job.duration:g}s of {i.duration:.1f}s"
     if not job.people:
         return [head, "No faces found. Try a closer or sharper part of the video."]
-    who = ", ".join(f"{p.label} {p.mouth_width:.0f}px" for p in job.people[:20])
+    who = ", ".join(
+        f"{p.label} {p.mouth_width:.0f}px{f' (= {p.again} again)' if p.again else ''}" for p in job.people[:20]
+    )
     lines = [head, f"mouth widths: {who} (30px+ reads well)"]
     if job.reader.startswith("unavailable"):
         lines.append(f"local reader {job.reader}. Read the strips yourself with look.")
@@ -120,8 +124,8 @@ async def lipread(
     ]
     if job.start + job.duration < i.duration - 0.5:
         lines.append(f"More video left: call again with start={job.start + job.duration:g}.")
-    at = job.turns[0].start + 0.2 if job.turns else job.start + job.duration / 2
-    jpeg, _ = await _run(scene, job.info, job.people, job.fps, job.start, at)
+    busy = {t.who for t in job.turns}
+    jpeg, _ = await _run(cast, job.info, job.people, job.fps, job.start, job.cuts, busy)
     return ["\n".join(lines), Image(data=jpeg, format="jpeg")]
 
 
@@ -206,7 +210,7 @@ async def render(
     ] = None,
     names: Annotated[
         dict[str, str] | None,
-        Field(description='Shown in the bubble: {"A": "Coach"}. Give one person the same name after a cut'),
+        Field(description='Shown in the bubble: {"A": "Coach"}. {"C": "A"} means C is A again after a cut'),
     ] = None,
     theme: Literal["clean", "glass", "neon", "comic", "caption"] = "clean",
     lips: Annotated[Literal["speaking", "all", "off"], Field(description="Whose lips glow")] = "speaking",

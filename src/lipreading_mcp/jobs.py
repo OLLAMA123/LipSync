@@ -102,7 +102,7 @@ class Job:
         meta = {
             "source": self.source, "info": self.info.dict(), "start": self.start, "duration": self.duration,
             "people_max": self.people_max, "fps": self.fps, "cuts": self.cuts, "reader": self.reader,
-            "people": [[p.label, p.first] for p in self.people], "turns": [t.dict() for t in self.turns],
+            "people": [[p.label, p.first, p.again] for p in self.people], "turns": [t.dict() for t in self.turns],
         }  # fmt: skip
         tmp = self.folder / "job.tmp"
         tmp.write_text(json.dumps(meta))
@@ -122,7 +122,8 @@ class Job:
         job = cls(id, meta["source"], Info(**meta["info"]), meta["start"], meta["duration"], meta["people_max"])
         job.fps, job.cuts, job.reader = meta["fps"], meta["cuts"], meta["reader"]
         job.people = [
-            Person(label, first, arrays[f"p{n}"], arrays[f"s{n}"]) for n, (label, first) in enumerate(meta["people"])
+            Person(label, first, arrays[f"p{n}"], arrays[f"s{n}"], again)
+            for n, (label, first, again) in enumerate(meta["people"])
         ]
         job.turns = [Turn(**t) for t in meta["turns"]]
         with contextlib.suppress(OSError):
@@ -151,12 +152,16 @@ class Job:
             raise MediaError(f"No turn {key!r}. Turns: {known}. Or give a range like A@1.2-3.4.")
         p = self.person(m[1])
         lo, hi = self.start + p.first / self.fps, self.start + (p.last + 1) / self.fps
-        a, b = max(lo, float(m[2])), min(hi, float(m[3]))
-        if b - a < 0.2:
+        a, b = max(lo, float(m[2])), min(self.shot_end(p), float(m[3]))
+        if min(hi, b) - a < 0.2:
             raise MediaError(f"{m[1]} is on screen from {lo:.2f} to {hi:.2f}, so {key} has nothing to read.")
         t = Turn(key, p.label, round(a, 2), round(b, 2), round(p.mouth_width), round(p.yaw), 0)
         t.syllables = syllables(self.mouth(t).open, self.fps)
         return t
+
+    def shot_end(self, p: Person) -> float:
+        """When the shot this person is in ends. Their face may be lost before that."""
+        return min([c / self.fps for c in self.cuts if c > p.first] + [self.duration]) + self.start
 
     def whole_mouth(self, label: str) -> Mouth:
         if label not in self._mouths:
@@ -239,6 +244,10 @@ class Job:
             t = self.turn(key)
             times = readers.word_times(*self.evidence(t), words, t.start) if readers else None
             times = times or fit.word_times(self.mouth(t), self.fps, t.start, words)
+            lost = self.start + (self.person(t.who).last + 1) / self.fps
+            if t.end > lost + 0.1:  # they turned away mid-sentence: spread the words over all of it
+                f = (t.end - t.start) / (lost - t.start)
+                times = [(w, *(round(t.start + (x - t.start) * f, 3) for x in ab)) for w, *ab in times]
             out.append(Line(t.who, said.strip(), t.start, t.end, times))
         return out
 
@@ -246,7 +255,7 @@ class Job:
         names = style.get("names") or {}
         for label in names:
             self.person(label)
-        return Scene(self.info, self.people, self.fps, self.start, self.lines(text), **style)
+        return Scene(self.info, self.people, self.fps, self.start, self.lines(text), cuts=self.cuts, **style)
 
 
 def _uncertain(t: Turn, floor: float = 0.45) -> str:
@@ -274,7 +283,7 @@ def open_job(
     rest = (info.duration or LONGEST) - start
     duration = round(min(duration if duration > 0 else rest, rest, LONGEST), 3)
     stat = os.stat(path)
-    key = f"v1|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
+    key = f"v2|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
     id = hashlib.sha256(key.encode()).hexdigest()[:8]
     with _opening:
         running = _tasks.get(id)

@@ -93,12 +93,13 @@ def find_turns(people: list[Person], fps: float, offset: float, max_len: float =
     for p in people:
         m = measure(p)
         act = activity(m, fps)
-        # Landmark jitter grows as the mouth shrinks, so the bar rises for tiny faces.
-        floor = 0.30 + 6.0 / max(p.mouth_width, 12)
+        # Speech peaks at 3 or more on this scale and dips to about 1 between words. Listening,
+        # smiling and head turns stay under 0.9. Jitter grows as the mouth shrinks, so the bar rises.
+        floor = 0.75 + 5.0 / max(p.mouth_width, 12)
         on = act > floor
         spans = _spans(on)
         spans = _bridge(spans, int(fps * 0.45))
-        spans = [(a, b) for a, b in spans if b - a >= fps * 0.35 and np.ptp(m.open[a:b]) > 0.008]
+        spans = [(a, b) for a, b in spans if b - a >= fps * 0.25 and act[a:b].max() > 2 * floor]
         pad = int(fps * 0.16)
         spans = _bridge([(max(0, a - pad), min(len(act), b + pad)) for a, b in spans], 0)
         for a, b in spans:

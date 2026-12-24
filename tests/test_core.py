@@ -92,7 +92,13 @@ def test_word_times_are_ordered():
 
 
 def test_brackets_mark_unsure_words():
-    assert render.parse("I [think so] maybe [not].") == [("I", False), ("think", True), ("so", True), ("maybe", False), ("not.", True)]
+    assert render.parse("I [think so] maybe [not].") == [
+        ("I", False),
+        ("think", True),
+        ("so", True),
+        ("maybe", False),
+        ("not.", True),
+    ]
     assert render.plain("I [think so]") == "I think so"
 
 
@@ -144,3 +150,46 @@ def test_subtitle_formats():
     assert render.subtitles(lines, None, "vtt").startswith("WEBVTT\n\n1\n00:00:01.000 -->")
     data = json.loads(render.subtitles(lines, None, "json"))
     assert [w["uncertain"] for w in data[0]["words"]] == [False, True]
+
+
+def test_a_letter_as_name_links_people_without_showing_it():
+    people = [talking_face("A"), talking_face("B"), talking_face("C", first=100)]
+    who = render.speakers(people, {"C": "A"})
+    assert who["A"] == who["C"] == ("", render.COLORS[0])
+    who = render.speakers(people, {"A": "Sam", "C": "A"})
+    assert who["C"] == who["A"] and who["C"][0] == "Sam"
+
+
+def test_someone_who_looks_away_keeps_their_identity():
+    from lipreading_mcp.faces import _reconnect
+
+    people = [
+        talking_face("A", (170, 260)),
+        talking_face("B", (175, 262), first=150),
+        talking_face("C", (520, 260), first=150),
+    ]
+    _reconnect(people, [0], FPS)
+    assert [p.again for p in people] == ["", "A", ""]
+    people[1].again = ""
+    _reconnect(people, [0, 140], FPS)  # a cut in between: could be anyone
+    assert people[1].again == ""
+
+
+def test_bubble_outlives_a_lost_face_but_not_the_shot(clip):
+    p = talking_face(seconds=2.4, talk=(1.0, 2.4))
+    said = line(p, "I kept talking after turning away", 1.0, 3.5)
+    assert render.Scene(clip, [p], FPS, 0, [said]).bubbles[0].hide > 3.5
+    assert render.Scene(clip, [p], FPS, 0, [said], cuts=[0, 75]).bubbles[0].hide == pytest.approx(3.05)
+
+
+def test_cast_sheet_shows_every_shot(clip):
+    import io
+
+    from PIL import Image
+
+    people = [talking_face("A", seconds=1.6), talking_face("B", seconds=1.6, first=50)]
+    one, _ = strips.cast(clip, people[:1], FPS, 0, [0], {"A"})
+    two, tokens = strips.cast(clip, people, FPS, 0, [0, 50], {"A"})
+    w, h = Image.open(io.BytesIO(two)).size
+    assert Image.open(io.BytesIO(one)).size == (640, 480)
+    assert (w, h) == (728, 280) and tokens == 260

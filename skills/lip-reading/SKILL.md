@@ -1,0 +1,20 @@
+---
+name: lip-reading
+description: Read lips in a video and return an edited video with highlighted lips and speech bubbles. Use when someone asks what a person in a silent, muted or crowd video is saying, wants a clip lip-read, or wants speech bubbles or captions above people's heads.
+---
+
+# Lip-read a video
+
+Use the `lipreading` MCP tools.
+
+1. `lipread(video)`. If it answers "Working", call it again with the same arguments.
+2. Look at the labelled frame. Note the setting, who faces whom, and which letters are the same person after a cut.
+3. Work through the turns in order.
+   - Drafts show agreement: plain words are agreed, `{think|thing 55%}` means the readers split.
+   - For every split word, and every turn without a draft, call `look(job, turns)`. Use `detail="high"` on a short range such as `A@3.2-4.1` for a single stubborn word.
+   - Read the shapes before you think of words: closures (cyan bar) are p, b or m. Lip under teeth is f or v. Rounded is w, oo, oh or r.
+4. Write at least three different full sentences per doubtful turn, then `score(job, guesses)`. Keep the winner if it leads clearly and makes sense in the conversation. If two are close, prefer the one that fits the context and put [brackets] around the word that differs.
+5. `render(job, text, preview_at=...)` once to check the look, then `render(job, text)`.
+6. Give the file path and the transcript. Say plainly which words are uncertain.
+
+Never fill a gap with something plausible. Leave out turns that are only a smile, a yawn or chewing. Lip reading is a best guess even when it goes well, so do not present it as proof that somebody said something.
