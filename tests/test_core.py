@@ -248,8 +248,8 @@ def test_a_face_passing_in_front_is_a_new_person():
     assert not _is_someone_else(walking, face(460, 160, 1.6))
 
 
-def test_a_mouth_that_never_opens_is_not_a_turn():
-    p = talking_face()
+def test_a_twitch_of_closed_lips_is_not_a_turn():
+    p = talking_face(seconds=0.8, talk=(0.0, 0.8))
     assert lips.find_turns([p], FPS, 0.0)
     inner = lips.LIPS_INNER
     p.points[:, inner, 1] = p.points[:, inner, 1].mean(1, keepdims=True)

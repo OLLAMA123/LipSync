@@ -105,7 +105,7 @@ def find_turns(people: list[Person], fps: float, offset: float, max_len: float =
         for a, b in spans:
             for c, d in _split(act, a, b, int(max_len * fps)):
                 opens = syllables(m.open[c:d], fps)
-                if not opens:  # pressed or chewing lips; the networks would invent a phrase for them
+                if not opens and d - c < fps:  # a twitch of closed lips; the networks would invent a phrase for it
                     continue
                 turns.append(
                     Turn(
