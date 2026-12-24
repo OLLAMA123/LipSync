@@ -30,6 +30,7 @@ _SHAPES = {
 }  # fmt: skip
 VOWELS = {"AA", "AE", "AH", "AO", "AW", "AY", "EH", "ER", "EY", "IH", "IY", "OW", "OY", "UH", "UW"}
 
+
 # Sounds a camera cannot separate
 LOOKALIKE = {
     **dict.fromkeys(["P", "B", "M"], "p"), **dict.fromkeys(["F", "V"], "f"),
@@ -141,26 +142,3 @@ def word_times(m: Mouth, fps: float, t0: float, text: str) -> list[tuple[str, fl
     marks = np.concatenate([[0], np.cumsum(load) / load.sum()])
     at = np.interp(marks, path, np.arange(len(path))) / fps + t0
     return [(tok, round(float(a), 3), round(float(b), 3)) for tok, a, b in zip(tokens, at[:-1], at[1:], strict=True)]
-
-
-_SHORT = set("am an as at be by do go he hi if in is it me my no of oh ok on or so to up us we".split())
-
-
-def lookalikes(word: str, limit: int = 6) -> list[str]:
-    """Common words that look the same on the lips."""
-    key = tuple(LOOKALIKE.get(p, p) for p in phonemes(word))
-    return [w for w in _by_shape().get(key, []) if w != word.lower()][:limit]
-
-
-@lru_cache(1)
-def _by_shape() -> dict[tuple[str, ...], list[str]]:
-    from importlib.resources import files
-
-    # The reader's own vocabulary doubles as a list of common English words.
-    units = (files("lipreading_mcp") / "assets" / "unigram5000_units.txt").read_text("utf-8").splitlines()
-    vocab = [u.split()[0][1:].lower() for u in units if u.startswith("\u2581") and len(u.split()[0]) > 2]
-    table: dict[tuple[str, ...], list[str]] = {}
-    for w in vocab:
-        if w in _dict() and (len(w) > 2 or w in _SHORT):
-            table.setdefault(tuple(LOOKALIKE.get(p, p) for p in phonemes(w)), []).append(w)
-    return table

@@ -53,7 +53,9 @@ Cyan bars mark frames where the lips measurably touch. Those are p, b or m, and 
 
 ### 6. Score the guesses
 
-The model writes several full sentences and `score` ranks them in two ways: how likely the networks find each one given the video, and how well its expected mouth shapes match the measured ones over time.
+The model writes several full sentences, and `score` asks the networks how well each one explains the video, next to their own draft. A correction for length keeps short words from winning just because they are short: in our test it moved the true line to first place in 61% of 36 turns instead of 31%. When the winner led by more than 6 points it was right 17 times out of 18, and by less than 3 only 3 times out of 14.
+
+Without the networks, `score` compares the mouth shapes each sentence should make with the measured ones.
 
 ### 7. Render
 

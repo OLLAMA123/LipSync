@@ -199,6 +199,7 @@ class Job:
 
     def analyse(self, on: Task) -> Job:
         if not self.people:
+            autoavsr.warm_up()  # reading 2 GB from disk can take as long as finding the faces
             on.at("tracking faces")
             self.people, self.cuts, self.fps = track(
                 self.info, self.start, self.duration, self.people_max, lambda f: on.at("tracking faces", f)
@@ -212,6 +213,8 @@ class Job:
     def draft(self, on: Task) -> None:
         """Let the local lip-reading networks write a first version, if they are installed."""
         try:
+            if autoavsr.wanted():
+                on.at("loading the lip-reading networks")
             readers = autoavsr.shared(on.at)
         except MediaError as e:  # e.g. the weights could not be downloaded: carry on without
             self.reader = f"unavailable ({e})"
@@ -224,7 +227,7 @@ class Job:
             if t.draft or t.mouth_px < 14:
                 continue
             t.draft, t.options, t.votes = readers.read(*self.evidence(t))
-        self.reader = "+".join(autoavsr.CHECKPOINTS[n][0] for n in readers.models)
+        self.reader = f"{len(readers.models)} Auto-AVSR network{'s' * (len(readers.models) > 1)}"
         self.save()
 
     def score(self, t: Turn, guesses: list[str]) -> list[dict]:
@@ -300,7 +303,7 @@ def open_job(
     rest = (info.duration or LONGEST) - start
     duration = round(min(duration if duration > 0 else rest, rest, LONGEST), 3)
     stat = os.stat(path)
-    key = f"v3|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
+    key = f"v4|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
     id = hashlib.sha256(key.encode()).hexdigest()[:8]
     with _opening:
         running = _tasks.get(id)
@@ -380,7 +383,9 @@ def render(
                 if extra != path:
                     files.append(scene.video(extra, job.start, job.duration, lambda f: on.at("making the gif", f)))
             else:
-                extra.write_text(subtitles(scene.lines, names, kind), encoding="utf-8")
+                extra.write_text(
+                    subtitles(scene.lines, {k: v[0] for k, v in scene.who.items()}, kind), encoding="utf-8"
+                )
                 files.append(extra)
         return files
 

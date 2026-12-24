@@ -6,6 +6,7 @@ guesses by mouth shape and renders. With it, blind accuracy goes up a lot.
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import importlib.util
 import json
@@ -37,6 +38,10 @@ FPS = 25  # what the networks were trained on
 WEIGHT = {"a": 1.0, "b": 0.5}
 _HF = "https://huggingface.co/Amanvir/"
 _DRIVE = "https://drive.usercontent.google.com/download?export=download&confirm=t&id="
+
+# Every extra word piece costs probability, so without this "now" beats almost any true sentence. On 36 turns of
+# film the right line came first 31% of the time without it and 61% with it; padding a line still lowers its score.
+LENGTH_BONUS = 4.0
 
 CHECKPOINTS = {
     # name: (label, {file: url}, md5 prefix published by the authors)
@@ -223,7 +228,7 @@ class Readers:
         self.models = {}
         for name in enabled():
             fetch(name, progress)
-            progress(f"loading {CHECKPOINTS[name][0]}")
+            progress("loading the lip-reading networks")
             conf = _config(folder(name) / "model.json")
             legacy = conf.get("transformer_encoder_attn_layer_type") == "rel_mha" and not conf.get("rel_pos_type")
             legacy = legacy or conf.get("transformer_encoder_attn_layer_type") == "legacy_rel_mha"
@@ -279,7 +284,7 @@ class Readers:
         return best, list(others)[:3], votes
 
     def score(self, key: str, crops: Callable[[], dict[str, np.ndarray]], texts: list[str]) -> list[float]:
-        """Log-probability of each sentence given the video, averaged over networks and views."""
+        """How well each sentence explains the video: log-probability over networks and views, corrected for length."""
         from .decode import score_texts
 
         spelled = [_spellings(t) for t in texts]
@@ -289,7 +294,7 @@ class Readers:
             for v in range(len(e.enc)):
                 rows.append(score_texts(self.models[n], self.lm, e.enc[v : v + 1], e.logp[v], ids))
                 weights.append(WEIGHT[n])
-        flat = iter(np.average(rows, 0, weights).tolist())
+        flat = iter((np.average(rows, 0, weights) + [LENGTH_BONUS * len(i) for i in ids]).tolist())
         return [max(next(flat) for _ in group) for group in spelled]
 
     def encode(self, text: str) -> list[int]:
@@ -346,6 +351,17 @@ _shared: Readers | None = None
 
 def wanted() -> bool:
     return installed() and bool(enabled())
+
+
+def warm_up() -> None:
+    """Start loading downloaded networks now, so that they are ready when the first turn is."""
+
+    def load() -> None:
+        with contextlib.suppress(Exception):  # whoever needs them next gets the real error
+            shared(download=False)
+
+    if _shared is None and wanted():
+        threading.Thread(target=load, daemon=True).start()
 
 
 def shared(progress: Callable[[str], None] = lambda _: None, download: bool = True) -> Readers | None:

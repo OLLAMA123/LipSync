@@ -104,7 +104,9 @@ def find_turns(people: list[Person], fps: float, offset: float, max_len: float =
         spans = _bridge([(max(0, a - pad), min(len(act), b + pad)) for a, b in spans], 0)
         for a, b in spans:
             for c, d in _split(act, a, b, int(max_len * fps)):
-                gap = m.open[c:d]
+                opens = syllables(m.open[c:d], fps)
+                if not opens:  # pressed or chewing lips; the networks would invent a phrase for them
+                    continue
                 turns.append(
                     Turn(
                         id="",
@@ -113,7 +115,7 @@ def find_turns(people: list[Person], fps: float, offset: float, max_len: float =
                         end=round(offset + (p.first + d) / fps, 2),
                         mouth_px=round(p.mouth_width),
                         yaw=round(p.yaw),
-                        syllables=syllables(gap, fps),
+                        syllables=opens,
                         readable=_readable(p),
                     )
                 )

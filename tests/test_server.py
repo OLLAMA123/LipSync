@@ -53,7 +53,7 @@ async def test_whole_flow(clip, tmp_path, fake_tracking):
         assert len(images) == 3 and base64.b64decode(images[0].data)[:2] == b"\xff\xd8"
 
         r = await c.call_tool("score", {"job": job, "guesses": {"A1": ["papa mama", "we see these"]}})
-        assert text(r).count("shape") == 2
+        assert text(r).count("/100") == 2
 
         out = tmp_path / "final.mp4"
         args = {"job": job, "text": {"A1": "Papa [mama]"}, "out": str(out), "also": ["srt", "gif"], "theme": "neon"}
@@ -61,7 +61,7 @@ async def test_whole_flow(clip, tmp_path, fake_tracking):
         assert not r.is_error and str(out) in text(r)
         info = probe(out)
         assert (info.width, info.height) == (960, 720) and abs(info.duration - 4) < 0.1
-        assert "Papa mama" in out.with_suffix(".srt").read_text()
+        assert "Papa [mama]" in out.with_suffix(".srt").read_text()
         assert probe(out.with_suffix(".gif")).width == 640
 
         r = await c.call_tool("render", {"job": job, "text": {"A1": "hi"}, "preview_at": 1.5})

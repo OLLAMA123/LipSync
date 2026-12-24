@@ -80,10 +80,6 @@ def test_shape_score_prefers_matching_closures():
     assert fit.score(m, "") == 0
 
 
-def test_lookalikes_share_a_shape():
-    assert set(fit.lookalikes("pat")) & {"bat", "mat", "man", "bad", "mad", "ban"}
-
-
 def test_word_times_are_ordered():
     p = talking_face()
     t = fit.word_times(lips.measure(p), FPS, 5.0, "one two, three four!")
@@ -146,9 +142,11 @@ def test_subtitle_formats():
     p = talking_face()
     lines = [line(p, "hello [there]")]
     srt = render.subtitles(lines, {"A": "Sam"}, "srt")
-    assert srt.startswith("1\n00:00:01,000 --> 00:00:03,000\nSam: hello there\n")
-    assert render.subtitles(lines, None, "vtt").startswith("WEBVTT\n\n1\n00:00:01.000 -->")
-    data = json.loads(render.subtitles(lines, None, "json"))
+    assert srt.startswith("1\n00:00:01,000 --> 00:00:03,000\nSam: hello [there]\n")
+    vtt = render.subtitles(lines, {"A": ""}, "vtt")
+    assert vtt.startswith("WEBVTT\n\n1\n00:00:01.000 --> 00:00:03.000\nhello [there]\n")
+    data = json.loads(render.subtitles(lines, {"A": ""}, "json"))
+    assert data[0]["speaker"] == "A" and data[0]["text"] == "hello there"
     assert [w["uncertain"] for w in data[0]["words"]] == [False, True]
 
 
@@ -230,3 +228,31 @@ def test_download_errors_say_what_to_do():
     assert "signed-in" in bot and "give you the file" in bot and "--cookies" not in bot
     assert "network" in _why("ERROR: Unable to connect to proxy: Tunnel connection failed: 403")
     assert "HTTP Error 404" in _why("ERROR: HTTP Error 404: Not Found")
+
+
+def test_a_face_passing_in_front_is_a_new_person():
+    from lipreading_mcp.faces import _is_someone_else
+
+    def face(x, height, squeeze=1.0):
+        points = talking_face(center=(x, 240), height=height, seconds=0.1).points[0].copy()
+        points[[1, 168, 6, 152, 10], 1] += np.array([0, -20, -10, 25, 0]) * (squeeze - 1) * 4
+        points[[234, 454, 127, 356]] = [[x - 60 * squeeze, 240], [x + 60, 240], [x - 58 * squeeze, 220], [x + 58, 220]]
+        return points
+
+    still = [face(300, 160) for _ in range(4)]
+    assert not _is_someone_else(still, face(304, 160))
+    assert not _is_someone_else(still, face(340, 160))  # the camera shakes
+    assert not _is_someone_else(still, face(303, 160, 1.6))  # the head turns
+    assert _is_someone_else(still, face(340, 175, 1.6))  # somebody else
+    walking = [face(300 + 40 * i, 160) for i in range(4)]
+    assert not _is_someone_else(walking, face(460, 160, 1.6))
+
+
+def test_a_mouth_that_never_opens_is_not_a_turn():
+    p = talking_face()
+    assert lips.find_turns([p], FPS, 0.0)
+    inner = lips.LIPS_INNER
+    p.points[:, inner, 1] = p.points[:, inner, 1].mean(1, keepdims=True)
+    p.shapes[:, [38, 46]] = (np.sin(np.arange(len(p.shapes)) * 1.5)[:, None] > 0) * 1.0
+    p.points[:, 61, 0] -= (np.arange(len(p.points)) % 3) * 9
+    assert not lips.find_turns([p], FPS, 0.0)

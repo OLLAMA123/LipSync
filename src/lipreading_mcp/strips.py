@@ -146,8 +146,16 @@ def cast(
             continue
         # The moment with the most speakers, then the most people, on screen.
         marks = [(p.first + p.last) // 2 for p in here] + [p.first + 2 for p in here]
-        seen = lambda i, ps=here: [p for p in ps if p.first <= i <= p.last]  # noqa: E731
-        moments.append(max(marks, key=lambda i: (sum(p.label in busy for p in seen(i)), len(seen(i)))))
+        seen = lambda i, ps=here: {p.label for p in ps if p.first <= i <= p.last}  # noqa: E731
+        todo = {p.label for p in here} & busy
+        while True:
+            best = max(marks, key=lambda i: (len(seen(i) & todo), len(seen(i))))
+            moments.append(best)
+            if not todo or not seen(best) & todo:
+                break
+            todo -= seen(best)
+            if not todo:
+                break
     if len(moments) <= 1:
         return scene(info, people, fps, offset, offset + (moments[0] if moments else 0) / fps)
     moments = moments[:12]

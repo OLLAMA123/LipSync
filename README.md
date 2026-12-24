@@ -204,7 +204,7 @@ Sheets are cut to whole 28 px patches, and near-identical frames are skipped.
 | --- | --- |
 | `lipread` | Tracks everyone, finds the speaking turns, drafts the words. Takes a file or a link. |
 | `look` | Lip strips for any turn or time range, at three detail levels. |
-| `score` | Ranks the model's guesses by mouth-shape fit and by the networks. Lists words that look the same on the lips. |
+| `score` | Ranks the model's guesses, next to the networks' own draft, by how well they explain the lips. |
 | `render` | The finished `.mp4`, `.mov` or `.gif`, a still preview, and `.srt`, `.vtt`, `.json` or `.txt`. |
 
 Slow work does not hit client timeouts: a call returns within 45 seconds and picks up where it was when repeated, and finished analysis is cached. One job covers up to 3 minutes of video, so longer ones are read in pieces.

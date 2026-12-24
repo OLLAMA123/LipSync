@@ -15,9 +15,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field
 
-from . import __version__, fit, jobs
+from . import __version__, jobs
 from .lips import LEGEND, Turn, timeline
 from .media import MediaError, resolve
+from .render import plain
 from .strips import cast, image_tokens, lip_sheet, scene
 
 WAIT = float(os.environ.get("LIPREADING_WAIT", "45"))  # stay under Codex's 60 s tool timeout
@@ -26,13 +27,13 @@ INSTRUCTIONS = """\
 Read lips in video and return an edited video: glowing lips plus speech bubbles with what people say.
 
 Flow: lipread(video) -> look at doubtful turns -> score your guesses -> render(job, text).
-You are the reader and the judge. Drafts come from lip-reading networks when installed. The % is how far their readings agree: 85%+ is mostly right, under 55% mostly wrong. {a|b} is a split word, "-" is no word, "/" starts another full reading. A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"), so repair it from context instead of copying or dropping it.
+You are the reader and the judge. Drafts come from lip-reading networks when installed. The % is how far their readings agree: 85%+ is mostly right, under 55% mostly wrong; trust one or two short words less. {a|b} is a split word, "-" is no word, "/" starts another full reading. A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"), so repair it from context instead of copying or dropping it.
 
 Read well:
 - Go by mouth shape, not by what you expect. p/b/m look identical, so do f/v, t/d/n/l/s/z, k/g/h, sh/ch/j. A cyan bar marks lips touching (p b m).
 - Match the length and the timing of closures. "opens 5x" is a floor on syllables, since quick ones blur together; people say 4-6 a second. Then use the setting, who is talking to whom and the previous turn to choose between look-alikes.
 - Write 3+ different full-sentence guesses per doubtful turn and let `score` rank them. Close scores mean you cannot tell. Names score low because the networks rarely know them.
-- A turn is only a moving mouth. Skip it if the strip shows a smile, a yawn or chewing.
+- A turn is only a moving mouth. Skip it if the strip shows a smile, a yawn, chewing, or something covering the mouth.
 - People get new letters after a cut. names={"C": "A"} tells render that C is A again.
 - Never invent. Put [brackets] around words you are unsure of; leave a turn out if it is unreadable and say so.
 - Tell the user the text is a best guess, not a transcript.
@@ -110,7 +111,7 @@ async def lipread(
     if not job.people:
         return [head, "No faces found. Try a closer or sharper part of the video."]
     who = ", ".join(
-        f"{p.label} {p.mouth_width:.0f}px{f' (= {p.again} again)' if p.again else ''}" for p in job.people[:20]
+        f"{p.label} {p.mouth_width:.0f}px{f' (same person as {p.again})' if p.again else ''}" for p in job.people[:20]
     )
     lines = [head, f"mouth widths: {who} (30px+ reads well)"]
     if job.reader.startswith("unavailable"):
@@ -175,20 +176,18 @@ async def score(
     job: str,
     guesses: Annotated[dict[str, list[str]], Field(description='{"A1": ["sentence one", "sentence two"]}')],
 ) -> str:
-    """Rank your sentences for each turn by how well they fit the lips. shape = fit to measured lip geometry (0-100). reader = log-probability from the local network when installed (closer to 0 is better; a gap over 3 is a clear win)."""
+    """Rank your sentences for each turn by how well they fit the lips. Best first. The number is how far behind the best one it is (under 3 = cannot tell, over 6 = clear). Without networks it is the fit to the measured lip shapes, 0-100. The draft is ranked too."""
     j = await _run(jobs.get_job, job)
     out = []
     for key, texts in guesses.items():
         t = await _run(j.turn, key)
-        rows = await _run(j.score, t, [g for g in texts if g.strip()][:30])
+        texts = [g for g in texts if g.strip()][:30]
+        ours = t.draft and t.draft not in {plain(g).lower() for g in texts}
+        rows = await _run(j.score, t, texts + [t.draft] * bool(ours))
         out.append(key)
         for r in rows:
-            reader = f" reader {r['reader']:.1f}" if "reader" in r else ""
-            out.append(f"  {r['text']} |{reader} shape {r['shape']:.0f}")
-        if rows:
-            same = [f"{w}={'/'.join(x)}" for w in fit.words(rows[0]["text"]) if (x := fit.lookalikes(w, 4))]
-            if same:
-                out.append(f"  look the same: {', '.join(same[:8])}")
+            mark = f"{r['reader'] - rows[0]['reader']:.1f}" if "reader" in r else f"{r['shape']:.0f}/100"
+            out.append(f"  {'best' if mark == '0.0' else mark} {r['text']}{' (draft)' * (r['text'] == t.draft)}")
     return "\n".join(out)
 
 

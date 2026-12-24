@@ -57,7 +57,7 @@ def model_path(name: str) -> Path:
     return path
 
 
-@dataclass
+@dataclass(eq=False)
 class Track:
     """One person inside one shot. Frame indices are on the analysis clock."""
 
@@ -66,6 +66,7 @@ class Track:
     shapes: list[np.ndarray] = field(default_factory=list)  # 52 blendshape scores
     missed: int = 0
     label: str = "?"
+    covers: Track | None = None  # the other person whose place this face took
 
     @property
     def box(self) -> np.ndarray:
@@ -73,7 +74,7 @@ class Track:
         return np.concatenate([p.min(0), p.max(0)])
 
 
-@dataclass
+@dataclass(eq=False)
 class Person:
     """A finished track as dense arrays."""
 
@@ -217,9 +218,14 @@ def track(
                 cuts.append(i)
                 done += live
                 live = []
-            for t in live:
+            for t in list(live):
                 hit = engine.landmarks(rgb, t.box)
-                if hit and _plausible(t.points[-1], hit[0]):
+                if hit and not t.missed and _is_someone_else(t.points, hit[0]):
+                    hidden = round(fps * 0.15)  # already half covered, so the lips there are not theirs
+                    del t.points[-hidden:], t.shapes[-hidden:]
+                    done += [t] * bool(t.points)
+                    live[live.index(t)] = Track(i, [hit[0]], [hit[1]], covers=t)
+                elif hit and _plausible(t.points[-1], hit[0]):
                     if t.missed:  # bridge short dropouts with a straight line
                         a, b = t.points[-1], hit[0]
                         sa, sb = t.shapes[-1], hit[1]
@@ -256,22 +262,31 @@ def track(
     done = [t for t in done if len(t.points) >= fps * 0.4]
     shot = lambda t: sum(c <= t.first for c in cuts)  # noqa: E731
     done.sort(key=lambda t: (shot(t), float(np.median([p[:, 0].mean() for p in t.points]))))
-    people = [Person("", t.first, np.stack(t.points), np.stack(t.shapes)) for t in done]
-    people = [p for p in people if p.mouth_width >= 8]  # smaller is a false detection or hopeless
+    made = {id(t): Person("", t.first, np.stack(t.points), np.stack(t.shapes)) for t in done}
+    strangers = {id(made[id(t)]): made.get(id(t.covers)) for t in done if t.covers}
+    people = [p for p in made.values() if p.mouth_width >= 8]  # smaller is a false detection or hopeless
     for n, p in enumerate(people):
         p.label = _name(n)
-    _reconnect(people, cuts, fps)
+    _reconnect(people, cuts, fps, strangers)
     return people, cuts, fps
 
 
-def _reconnect(people: list[Person], cuts: list[int], fps: float) -> None:
+def _reconnect(
+    people: list[Person], cuts: list[int], fps: float, strangers: dict[int, Person | None] | None = None
+) -> None:
     """Someone who looked away and came back in the same shot is the same person."""
     shot = lambda i: sum(c <= i for c in cuts)  # noqa: E731
     for p in people:
         best = None
         for q in people:
             wait = p.first - q.last
-            if q is p or wait <= 0 or wait > fps * 10 or shot(p.first) != shot(q.first):
+            if (
+                q is p
+                or q is (strangers or {}).get(id(p))
+                or wait <= 0
+                or wait > fps * 10
+                or shot(p.first) != shot(q.first)
+            ):
                 continue
             size = q.face_height
             far = float(np.linalg.norm(p.points[0].mean(0) - q.points[-1].mean(0))) / size
@@ -293,6 +308,27 @@ def _plausible(a: np.ndarray, b: np.ndarray) -> bool:
     """Reject a landmark jump onto a neighbouring face."""
     ha, hb = np.ptp(a[:, 1]), np.ptp(b[:, 1])
     return bool(np.linalg.norm(a.mean(0) - b.mean(0)) < 0.6 * ha and 0.55 < hb / (ha + 1e-6) < 1.8)
+
+
+# Points that stay put while someone talks: eyes, nose, forehead, chin, cheeks
+_STILL = [33, 263, 133, 362, 1, 168, 6, 10, 152, 234, 454, 127, 356]
+
+
+def _is_someone_else(track: list[np.ndarray], new: np.ndarray) -> bool:
+    """A face that passes in front takes over the box. It leaps and has other proportions in the same frame.
+
+    A fast head turn changes the proportions without the leap, a camera shake leaps without changing them.
+    """
+    old = track[-1]
+    height = float(np.ptp(old[:, 1])) + 1e-6
+    n = min(3, len(track) - 1)
+    drift = (old.mean(0) - track[-1 - n].mean(0)) / max(n, 1)
+    if np.linalg.norm(new.mean(0) - old.mean(0) - drift) < 0.15 * height:
+        return False
+    a, b = old[_STILL] - old[_STILL].mean(0), new[_STILL] - new[_STILL].mean(0)
+    u, s, v = np.linalg.svd(a.T @ b)
+    fitted = a @ (u @ v) * (s.sum() / (a**2).sum())
+    return float(np.linalg.norm(fitted - b, axis=1).mean()) > 0.06 * height
 
 
 def _is_cut(a: np.ndarray, b: np.ndarray) -> bool:

@@ -632,26 +632,22 @@ def _stamp(t: float, sep: str) -> str:
     return f"{ms // 3600000:02}:{ms // 60000 % 60:02}:{ms // 1000 % 60:02}{sep}{ms % 1000:03}"
 
 
-def subtitles(lines: list[Line], names: dict[str, str] | None, kind: str) -> str:
-    """The transcript as srt, vtt, json or txt."""
-    names = names or {}
+def subtitles(lines: list[Line], names: dict[str, str], kind: str) -> str:
+    """The transcript as srt, vtt, json or txt. `names` is what to call each letter, "" for nobody in particular."""
     lines = sorted((ln for ln in lines if ln.text.strip()), key=lambda ln: ln.start)
     if kind == "json":
         rows = [
-            {"speaker": names.get(ln.who, ln.who), "start": ln.start, "end": ln.end, "text": plain(ln.text),
+            {"speaker": names.get(ln.who) or ln.who, "start": ln.start, "end": ln.end, "text": plain(ln.text),
              "words": [{"word": w, "start": a, "end": b, "uncertain": u} for (w, a, b), (_, u) in zip(ln.words, parse(ln.text), strict=True)]}
             for ln in lines
         ]  # fmt: skip
         return json.dumps(rows, indent=1, ensure_ascii=False)
     if kind == "txt":
-        return "\n".join(f"{names.get(ln.who, ln.who)}: {plain(ln.text)}" for ln in lines) + "\n"
+        return "\n".join(f"{names.get(ln.who) or ln.who}: {ln.text}" for ln in lines) + "\n"
     sep = "," if kind == "srt" else "."
     out = [] if kind == "srt" else ["WEBVTT", ""]
     for n, ln in enumerate(lines, 1):
-        out += [
-            str(n),
-            f"{_stamp(ln.start, sep)} --> {_stamp(ln.end, sep)}",
-            f"{names.get(ln.who, ln.who)}: {plain(ln.text)}",
-            "",
-        ]
+        name = names.get(ln.who)
+        said = f"{name}: {ln.text}" if name else ln.text
+        out += [str(n), f"{_stamp(ln.start, sep)} --> {_stamp(ln.end, sep)}", said, ""]
     return "\n".join(out)
