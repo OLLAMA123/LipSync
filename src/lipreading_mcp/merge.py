@@ -90,29 +90,24 @@ def vote(readings: list[Reading]) -> list[Slot]:
     return [{w: v / seen for w, v in sorted(s.items(), key=lambda kv: -kv[1])} for s in slots]
 
 
-def consensus(slots: list[Slot]) -> str:
-    return " ".join(w for w in (max(s, key=s.get) for s in slots) if w)
-
-
-def explain(text: str, slots: list[Slot], floor: float = 0.08) -> list[list]:
-    """For each word of the chosen text: [word, agreement, [alternatives]]."""
-    words = text.lower().split()
-    out = [[w, 0.0, []] for w in words]
-    for i, j in _align(slots, words) if slots else []:
-        if i is None or j is None:
-            continue
-        slot = slots[i]
-        out[j][1] = round(slot.get(words[j], 0.0), 2)
-        out[j][2] = [w or "-" for w, v in slot.items() if w != words[j] and v >= floor][:4]
+def tally(slots: list[Slot], floor: float = 0.2) -> list[list]:
+    """The winning words, each as [word, share of the vote, [strong alternatives]]. "-" means "no word"."""
+    out = []
+    for slot in slots:
+        word = max(slot, key=slot.get)
+        if word:
+            others = [w or "-" for w, v in slot.items() if w != word and v >= floor]
+            out.append([word, round(slot[word], 2), others[:2]])
     return out
 
 
+def agreement(votes: list[list]) -> float:
+    """How far the readings agree on a whole turn. It tracks how many of its words are right."""
+    return sum(share for _, share, _ in votes) / len(votes) if votes else 0.0
+
+
 def compact(votes: list[list], sure: float = 0.8) -> str:
-    """`i {think|thing 55%} you're right`: only the doubtful words cost tokens."""
-    parts = []
-    for word, share, others in votes:
-        if share >= sure or not others:
-            parts.append(word)
-        else:
-            parts.append("{" + "|".join([word, *others]) + f" {share:.0%}" + "}")
-    return " ".join(parts)
+    """`i {think|thing} you're right`: only the doubtful words cost tokens."""
+    return " ".join(
+        "{" + "|".join([word, *others]) + "}" if share < sure and others else word for word, share, others in votes
+    )

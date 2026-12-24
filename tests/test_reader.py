@@ -79,3 +79,10 @@ def test_alignment_finds_the_spikes():
 def test_spelling_survives_the_vocabulary(readers):
     v = readers.vocab
     assert v.decode([i for w in "I don't know, BLUE!".split() for i in v.encode(w)]) == "i don't know blue"
+
+
+def test_small_numbers_vote_together_and_score_by_their_best_spelling(readers):
+    v = readers.vocab
+    assert v.decode(v.encode("K7")) == v.decode([*v.encode("k"), *v.encode("seven")]) == "k seven"
+    assert autoavsr._spellings("bin k seven now") == ["bin k seven now", "bin k 7 now", "bin k7 now"]
+    assert autoavsr._spellings("hello there") == ["hello there"]

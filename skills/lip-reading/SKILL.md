@@ -10,8 +10,9 @@ Use the `lipreading` MCP tools.
 1. `lipread(video)`. If it answers "Working", call it again with the same arguments.
 2. Look at the labelled frame. Note the setting, who faces whom, and which letters are the same person after a cut.
 3. Work through the turns in order.
-   - Drafts show agreement: plain words are agreed, `{think|thing 55%}` means the readers split.
-   - For every split word, and every turn without a draft, call `look(job, turns)`. Use `detail="high"` on a short range such as `A@3.2-4.1` for a single stubborn word.
+   - The % on a draft is how far the networks agree: 85%+ is mostly right, under 55% mostly wrong. `{think|thing}` is a split word, `/` starts another full reading.
+   - A wrong draft is usually a look-alike of the truth ("it's silly" for "listen, Celia"). Repair it from context instead of copying or dropping it.
+   - For every split word, and every turn under 85% or without a draft, call `look(job, turns)`. Use `detail="high"` on a short range such as `A@3.2-4.1` for a single stubborn word.
    - Read the shapes before you think of words: closures (cyan bar) are p, b or m. Lip under teeth is f or v. Rounded is w, oo, oh or r.
 4. Write at least three different full sentences per doubtful turn, then `score(job, guesses)`. Keep the winner if it leads clearly and makes sense in the conversation. If two are close, prefer the one that fits the context and put [brackets] around the word that differs.
 5. `render(job, text, preview_at=...)` once to check the look, then `render(job, text)`.

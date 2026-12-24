@@ -26,12 +26,15 @@ import numpy as np
 
 from ..faces import LIPS_INNER, LIPS_OUTER, Person
 from ..media import Info, MediaError, cache_dir, frames
-from ..merge import Reading, consensus, explain, vote
+from ..merge import Reading, tally, vote
 
 if TYPE_CHECKING:
     from torch import Tensor
 
 FPS = 25  # what the networks were trained on
+# Say in the merge. On film dialogue the first network alone beats an equal blend of the two;
+# at half weight the second one still helps with the words the first is unsure of.
+WEIGHT = {"a": 1.0, "b": 0.5}
 _HF = "https://huggingface.co/Amanvir/"
 _DRIVE = "https://drive.usercontent.google.com/download?export=download&confirm=t&id="
 
@@ -104,7 +107,7 @@ def fetch(name: str, progress: Callable[[str], None] = lambda _: None) -> None:
                         f.write(chunk)
                         got += len(chunk)
                         if total:
-                            progress(f"downloading {label} {got / total:.0%} of {total / 1e9:.1f} GB")
+                            progress(f"downloading {label} {got / total:.0%} of {total / 1e6:,.0f} MB")
                 if total and got < total:
                     raise OSError("connection closed early")
         except OSError as e:
@@ -182,7 +185,20 @@ class Vocabulary:
         return [self.index.get(p, 1) for p in self.sp.encode(clean, out_type=str)]
 
     def decode(self, ids: list[int]) -> str:
-        return "".join(self.tokens[i] for i in ids).replace("\u2581", " ").strip().lower()
+        text = "".join(self.tokens[i] for i in ids).replace("\u2581", " ").lower()
+        # Networks disagree on "a1" and "a one". Write small numbers as words so they vote together.
+        return " ".join(_LONE_DIGIT.sub(lambda m: f" {_DIGITS[int(m[0])]} ", text).split())
+
+
+_DIGITS = "zero one two three four five six seven eight nine".split()
+_LONE_DIGIT = re.compile(r"(?<!\d)\d(?!\d)")
+_DIGIT_WORD = re.compile(rf"\b({'|'.join(_DIGITS)})\b", re.I)
+
+
+def _spellings(text: str) -> list[str]:
+    """The training text used both "k seven" and "K7", so a guess is scored as its best spelling."""
+    digits = _DIGIT_WORD.sub(lambda m: str(_DIGITS.index(m[0].lower())), text)
+    return list(dict.fromkeys([text, digits, re.sub(r"\b([A-Za-z]) (?=\d\b)", r"\1", digits)]))
 
 
 @dataclass
@@ -245,31 +261,36 @@ class Readers:
                     continue
                 top = hyps[0].score
                 share = [math.exp(max(-30.0, h.score - top)) for h in hyps]
-                scale = (1.0 if view == 0 else 0.7) / sum(share)
+                scale = WEIGHT[name] * (1.0 if view == 0 else 0.7) / sum(share)
                 readings += [
                     Reading(self.vocab.decode(h.ids), s * scale, f"{name}{view}")
                     for h, s in zip(hyps, share, strict=True)
                 ]
-        if not readings:
+        if not any(r.text for r in readings):
             return "", [], []
-        slots = vote(readings)
-        pool = list(dict.fromkeys([consensus(slots), *(r.text for r in sorted(readings, key=lambda r: -r.weight))]))
-        pool = [t for t in pool if t][:12]
-        ranked = sorted(zip(self.score(key, crops, pool), pool, strict=True), reverse=True)
-        best = ranked[0][1]
-        return best, [t for _, t in ranked[1:4]], explain(best, slots)
+        # Each network's plain view first, then the mirrored and wider ones.
+        sources = sorted({r.source for r in readings}, key=lambda s: (s[1:], s[0]))
+        votes = tally(vote(readings))
+        best = " ".join(w for w, *_ in votes)
+        # Whole readings from each network and view: a judge learns more from two different
+        # sentences than from a blend of them.
+        firsts = [max((r for r in readings if r.source == s), key=lambda r: r.weight) for s in dict.fromkeys(sources)]
+        others = dict.fromkeys(r.text for r in firsts if r.text and r.text != best)
+        return best, list(others)[:3], votes
 
     def score(self, key: str, crops: Callable[[], dict[str, np.ndarray]], texts: list[str]) -> list[float]:
-        """Log-probability of each sentence given the video, averaged over readers and views."""
+        """Log-probability of each sentence given the video, averaged over networks and views."""
         from .decode import score_texts
 
-        ids = [self.encode(t) for t in texts]
-        rows = [
-            score_texts(self.models[n], self.lm, e.enc[v : v + 1], e.logp[v], ids)
-            for n, e in self.look(key, crops).items()
-            for v in range(len(e.enc))
-        ]
-        return np.mean(rows, 0).tolist()
+        spelled = [_spellings(t) for t in texts]
+        ids = [self.encode(s) for group in spelled for s in group]
+        rows, weights = [], []
+        for n, e in self.look(key, crops).items():
+            for v in range(len(e.enc)):
+                rows.append(score_texts(self.models[n], self.lm, e.enc[v : v + 1], e.logp[v], ids))
+                weights.append(WEIGHT[n])
+        flat = iter(np.average(rows, 0, weights).tolist())
+        return [max(next(flat) for _ in group) for group in spelled]
 
     def encode(self, text: str) -> list[int]:
         return [i for w in text.split() for i in self.vocab.encode(w)]

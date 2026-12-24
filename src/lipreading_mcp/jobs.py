@@ -24,7 +24,7 @@ from . import fit
 from .faces import Person, track
 from .lips import Mouth, Turn, find_turns, measure, syllables
 from .media import Info, MediaError, cache_dir, probe
-from .merge import compact
+from .merge import agreement, compact
 from .readers import autoavsr
 from .render import THEMES, Line, Scene, plain, subtitles
 
@@ -177,12 +177,23 @@ class Job:
         m, (a, b) = self.whole_mouth(t.who), self.span(t)
         return Mouth(*(getattr(m, k)[a:b] for k in ("open", "width", "round", "tuck", "press")))
 
-    def evidence(self, t: Turn) -> tuple[str, Callable]:
+    def window(self, t: Turn, extra: float = 0.3) -> tuple[float, float]:
+        """The turn plus a little lead-in and tail, which the networks read better with.
+
+        Stops halfway to the same person's next turn, so no word is read twice.
+        """
         p = self.person(t.who)
-        return (
-            f"{self.id}:{t.who}:{t.start}-{t.end}",
-            lambda: autoavsr.mouth_crops(self.info, p, self.fps, self.start, t.start, t.end),
-        )
+        lo, hi = self.start + p.first / self.fps, self.start + (p.last + 1) / self.fps
+        for u in self.turns:
+            if u.who == t.who and u.end <= t.start:
+                lo = max(lo, (u.end + t.start) / 2)
+            if u.who == t.who and u.start >= t.end:
+                hi = min(hi, (u.start + t.end) / 2)
+        return round(max(min(lo, t.start), t.start - extra), 3), round(min(max(hi, t.end), t.end + extra), 3)
+
+    def evidence(self, t: Turn) -> tuple[str, Callable]:
+        p, (a, b) = self.person(t.who), self.window(t)
+        return f"{self.id}:{t.who}:{a}-{b}", lambda: autoavsr.mouth_crops(self.info, p, self.fps, self.start, a, b)
 
     # -- work
 
@@ -210,7 +221,7 @@ class Job:
             return
         for n, t in enumerate(self.turns):
             on.at(f"reading lips, turn {n + 1} of {len(self.turns)}", (n + 0.5) / len(self.turns))
-            if t.draft or t.readable.startswith("poor"):
+            if t.draft or t.mouth_px < 14:
                 continue
             t.draft, t.options, t.votes = readers.read(*self.evidence(t))
         self.reader = "+".join(autoavsr.CHECKPOINTS[n][0] for n in readers.models)
@@ -230,7 +241,7 @@ class Job:
 
     def lines(self, text: dict[str, str] | None) -> list[Line]:
         if text is None:
-            text = {t.id: _uncertain(t) for t in self.turns if t.draft}
+            text = {t.id: said for t in self.turns if (said := _uncertain(t))}
             if not text:
                 raise MediaError(
                     "Nothing to write in the bubbles yet. Read the lips with `look`, then pass text={turn: words}."
@@ -242,7 +253,7 @@ class Job:
             if not words:
                 continue
             t = self.turn(key)
-            times = readers.word_times(*self.evidence(t), words, t.start) if readers else None
+            times = readers.word_times(*self.evidence(t), words, self.window(t)[0]) if readers else None
             times = times or fit.word_times(self.mouth(t), self.fps, t.start, words)
             lost = self.start + (self.person(t.who).last + 1) / self.fps
             if t.end > lost + 0.1:  # they turned away mid-sentence: spread the words over all of it
@@ -258,15 +269,21 @@ class Job:
         return Scene(self.info, self.people, self.fps, self.start, self.lines(text), cuts=self.cuts, **style)
 
 
-def _uncertain(t: Turn, floor: float = 0.45) -> str:
-    """The draft with its shakiest words in [brackets]."""
+def _uncertain(t: Turn, floor: float = 0.55) -> str:
+    """The draft for use without a judge: shaky words in [brackets], and nothing for a turn that is mostly noise."""
     if not t.votes:
         return t.draft
+    if agreement(t.votes) < 0.5:
+        return ""
     return " ".join(w if share >= floor else f"[{w}]" for w, share, _ in t.votes)
 
 
 def draft_text(t: Turn) -> str:
-    return compact(t.votes) if t.votes else t.draft
+    """`87% i {think|thing} so`. When the readings disagree a lot, whole sentences instead: `45% a / b / c`."""
+    if not t.votes:
+        return t.draft
+    sure = agreement(t.votes)
+    return f"{sure:.0%} " + (compact(t.votes) if sure >= 0.7 else " / ".join([t.draft, *t.options[:2]]))
 
 
 _jobs: dict[str, Job] = {}
@@ -283,7 +300,7 @@ def open_job(
     rest = (info.duration or LONGEST) - start
     duration = round(min(duration if duration > 0 else rest, rest, LONGEST), 3)
     stat = os.stat(path)
-    key = f"v2|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
+    key = f"v3|{path}|{stat.st_size}|{stat.st_mtime_ns}|{start:.3f}|{duration:.3f}|{people}"
     id = hashlib.sha256(key.encode()).hexdigest()[:8]
     with _opening:
         running = _tasks.get(id)

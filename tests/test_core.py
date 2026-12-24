@@ -59,18 +59,18 @@ def test_strip_tokens_match_the_image(clip):
 def test_vote_keeps_agreement_and_shows_splits():
     r = merge.Reading
     slots = merge.vote([r("i think you're right", 1), r("i thing you're right", 0.6), r("i think your right", 0.5)])
-    text = merge.consensus(slots)
-    assert text == "i think you're right"
-    votes = merge.explain(text, slots)
+    votes = merge.tally(slots)
+    assert [w for w, *_ in votes] == ["i", "think", "you're", "right"]
     assert votes[0][1] == 1.0 and votes[1][2] == ["thing"]
-    assert merge.compact(votes) == "i {think|thing 71%} {you're|your 76%} right"
+    assert merge.compact(votes) == "i {think|thing} {you're|your} right"
+    assert merge.agreement(votes) == pytest.approx(0.87, abs=0.01) and merge.agreement([]) == 0
 
 
 def test_vote_handles_missing_and_extra_words():
     r = merge.Reading
     slots = merge.vote([r("we should go now", 1), r("we go now", 1), r("we should go right now", 1)])
-    assert merge.consensus(slots) == "we should go now"
-    assert merge.vote([]) == [] and merge.consensus([]) == ""
+    assert " ".join(w for w, *_ in merge.tally(slots)) == "we should go now"
+    assert merge.vote([]) == [] and merge.tally([]) == []
 
 
 def test_shape_score_prefers_matching_closures():
@@ -193,3 +193,27 @@ def test_cast_sheet_shows_every_shot(clip):
     w, h = Image.open(io.BytesIO(two)).size
     assert Image.open(io.BytesIO(one)).size == (640, 480)
     assert (w, h) == (728, 280) and tokens == 260
+
+
+def test_networks_get_a_lead_in_but_never_the_next_turn(clip):
+    from lipreading_mcp.jobs import Job
+
+    job = Job("x", clip.path, clip, 0.0, 4.0, 6)
+    job.people, job.fps = [talking_face(seconds=4.0)], FPS
+    turn = lambda id, a, b: lips.Turn(id=id, who="A", start=a, end=b, mouth_px=60, yaw=0, syllables=3)  # noqa: E731
+    job.turns = [turn("A1", 0.1, 1.0), turn("A2", 1.2, 2.0), turn("A3", 3.0, 3.9)]
+    assert [job.window(t) for t in job.turns] == [(0.0, 1.1), (1.1, 2.3), (2.7, 4.0)]
+
+
+def test_shaky_drafts_show_whole_alternatives():
+    from lipreading_mcp.jobs import _uncertain, draft_text
+
+    t = lips.Turn(id="A1", who="A", start=0, end=1, mouth_px=60, yaw=0, syllables=3)
+    t.draft, t.options = "it's silly", ["listen to that"]
+    t.votes = [["it's", 0.5, ["listen"]], ["silly", 0.4, []]]
+    assert draft_text(t) == "45% it's silly / listen to that"
+    assert _uncertain(t) == ""  # too weak to show without a judge
+    t.votes = [["it's", 0.9, []], ["silly", 0.5, ["listen"]]]
+    assert draft_text(t) == "70% it's {silly|listen}" and _uncertain(t) == "it's [silly]"
+    t.votes = [["it's", 0.95, []], ["silly", 0.9, []]]
+    assert draft_text(t) == "92% it's silly"
