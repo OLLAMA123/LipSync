@@ -27,7 +27,7 @@ You have seen the clips: a muted crowd shot, a couple arguing courtside, and an 
 - **Finds who is talking and when.** Several people, scene cuts, faces that turn away and come back.
 - **Cheap to read.** A sentence costs about 300 image tokens, not 67,000.
 - **Two kinds of reader.** Open-source lip-reading networks draft and vote, word by word. Your model judges, using context they do not have.
-- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [86% of words right at the top, 12% at the bottom](#how-accurate-is-ai-lip-reading).
+- **Tells you when it is guessing.** Every line gets an agreement score, and in our test that score tracked the truth: [86% of words right at the top, 14% at the bottom](#how-accurate-is-ai-lip-reading).
 - **Looks finished.** Glowing lip outlines, bubbles that follow heads and dodge faces, words that light up as they are spoken, five themes.
 - **Works everywhere MCP does.** Claude Code, Codex, Claude Desktop, Cursor, Gemini CLI, VS Code, Windsurf.
 
@@ -67,7 +67,7 @@ uv tool install "lipreading-mcp[reader] @ git+https://github.com/OLLAMA123/LipSy
 lipreading-mcp setup
 ```
 
-`setup` downloads the lip-reading networks (2.2 GB, once). Then connect your client:
+`setup` downloads the lip-reading networks (2.2 GB, once). They use up to 3 GB of memory while reading. Then connect your client:
 
 | Client | Command |
 | --- | --- |
@@ -219,8 +219,8 @@ We ran the two networks on the first seven minutes of *Tears of Steel* without s
 | --- | ---: | ---: |
 | **85% and up** | 44 | **86%** |
 | 70 to 85% | 29 | 59% |
-| 55 to 70% | 57 | 47% |
-| under 55% | 25 | 12% |
+| 55 to 70% | 49 | 53% |
+| under 55% | 28 | 14% |
 
 So you can mostly trust the high-agreement lines, the lowest are left out of automatic output, and your AI model spends its effort on the middle. This is the networks alone: what the model adds on top is not measured yet.
 

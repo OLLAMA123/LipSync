@@ -348,7 +348,7 @@ def load_lm(state: dict[str, Tensor], heads: int, positions: bool) -> LanguageMo
 
 
 def _load(model: nn.Module, state: dict[str, Tensor]) -> None:
-    missing, unexpected = model.load_state_dict(state, strict=False)
+    missing, unexpected = model.load_state_dict(state, strict=False, assign=True)
     missing = [k for k in missing if not k.endswith("num_batches_tracked")]
     if missing or unexpected:
         raise ValueError(f"Checkpoint does not fit: missing {missing[:3]}, unexpected {unexpected[:3]}")

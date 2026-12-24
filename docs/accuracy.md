@@ -20,8 +20,8 @@ Every line comes with a percentage that says how far the readings agree. It sepa
 | --- | ---: | ---: | ---: |
 | 85% and up | 11 | 44 | 38 (86%) |
 | 70 to 85% | 6 | 29 | 17 (59%) |
-| 55 to 70% | 12 | 57 | 27 (47%) |
-| under 55% | 9 | 25 | 3 (12%) |
+| 55 to 70% | 10 | 49 | 26 (53%) |
+| under 55% | 11 | 28 | 4 (14%) |
 
 Here "right" means the share of the words it wrote that match the subtitle, in order.
 
@@ -58,14 +58,13 @@ Highest agreement first. "Right" counts the words that were actually said.
 | 6:21 | Nooooo! | no | 67% | 0 of 1 | 169 px |
 | 2:11 | I heard you guys talking last night. | i don't you i saw you last night | 66% | 4 of 7 | 56 px |
 | 3:19 | We should have about ten minutes... | we're going to start off about ten minutes | 65% | 3 of 6 | 134 px |
-| 3:23 | We're on in one! All systems go! Yeah you, go! | i'm not the only one | 63% | 1 of 10 | 52 px |
 | 6:30 | I should just crush you. | i took just congratulate you | 63% | 3 of 5 | 161 px |
 | 6:26 | I know. | i don't know | 58% | 2 of 2 | 163 px |
 | 3:51 | There she is. | i don't know | 57% | 0 of 3 | 75 px |
-| 6:50 | Good ad-lib. | you've got them | 56% | 0 of 3 | 123 px |
 | 0:30 | Why don't you just admit that you're freaked out by my robot hand? | why don't you just let get it | 56% | 4 of 13 | 24 px |
 | 4:00 | Be tender to her. Be honest! Eh- be tender. | well possessed we'll be honest we might | 54% | 2 of 9 | 55 px |
-| 6:29 | I know. | that's right | 53% | 0 of 2 | 137 px |
+| 6:29 | I know. | all right | 52% | 0 of 2 | 140 px |
+| 3:23 | We're on in one! All systems go! Yeah you, go! | one some | 50% | 1 of 10 | 65 px |
 | 3:13 | Of course you're ready, you're a rockstar. | the cross | 47% | 0 of 7 | 46 px |
 | 5:16 | Look Celia. | it's a large ceiling | 45% | 0 of 2 | 161 px |
 | 5:39 | Okay, they're coming. Two minutes left! | something that's really exciting | 39% | 0 of 6 | 125 px |
@@ -73,6 +72,7 @@ Highest agreement first. "Right" counts the words that were actually said.
 | 6:14 | Whoaaa! | okay | 32% | 0 of 1 | 158 px |
 | 6:11 | Abort! Cut! | yes | 30% | 0 of 2 | 70 px |
 | 5:02 | Ohp- Sorry! Sorry. | sorry | 24% | 1 of 3 | 72 px |
+| 6:50 | Good ad-lib. | so | 24% | 0 of 3 | 122 px |
 
 ## What the misses teach
 

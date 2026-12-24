@@ -35,6 +35,8 @@
 | `the host returned a web page instead of the weights` | The second network's host is busy. | Try later. The first network works without it. |
 | The app says the server did not start | It cannot find the command. | `lipreading-mcp install` prints the full path to use. |
 | The wrong person has the bubble | Letters change after a cut. | "C is A again" is enough. |
+| A sentence for somebody whose mouth is hidden | A hand, cup or microphone covers it, and the lips are guessed. | "Leave out F3, their mouth is covered." |
+| The app says the server stopped | Not enough memory. It uses up to 3 GB while reading. | Close other programs, or set `LIPREADING_READERS=a` to use one network. |
 | It is slow | Two networks on a CPU. | Set `LIPREADING_READERS=a` to use one, or a GPU. |
 
 `lipreading-mcp doctor` checks ffmpeg, face tracking and the networks in one go. If that does not help, [open an issue](https://github.com/OLLAMA123/LipSync/issues/new/choose) and paste its output.

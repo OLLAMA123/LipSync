@@ -331,7 +331,11 @@ class Readers:
 def _weights(path: Path) -> dict:
     import torch
 
-    state = torch.load(path, map_location="cpu", weights_only=True)
+    # Mapped, not copied: the system can drop these pages when memory is short instead of killing the server.
+    try:
+        state = torch.load(path, map_location="cpu", weights_only=True, mmap=True)
+    except RuntimeError:  # saved in torch's old format, which cannot be mapped
+        state = torch.load(path, map_location="cpu", weights_only=True)
     for key in ("state_dict", "model_state_dict", "model"):
         if isinstance(state, dict) and isinstance(state.get(key), dict):
             state = state[key]
